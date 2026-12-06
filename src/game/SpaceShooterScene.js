@@ -10,6 +10,7 @@ import { createAudioBus } from "./audio.mjs";
 
 const WIDTH = 960;
 const HEIGHT = 640;
+const PLAYER_SPEED = 300;
 
 export class SpaceShooterScene extends Phaser.Scene {
   constructor() {
@@ -188,8 +189,8 @@ export class SpaceShooterScene extends Phaser.Scene {
     if (this.cursors.down.isDown || this.keys.S.isDown) moveY += 1;
 
     const length = Math.hypot(moveX, moveY) || 1;
-    this.player.x = clamp(this.player.x + (moveX / length) * 330 * seconds, 24, WIDTH - 24);
-    this.player.y = clamp(this.player.y + (moveY / length) * 280 * seconds, 90, HEIGHT - 30);
+    this.player.x = clamp(this.player.x + (moveX / length) * PLAYER_SPEED * seconds, 24, WIDTH - 24);
+    this.player.y = clamp(this.player.y + (moveY / length) * PLAYER_SPEED * seconds, 90, HEIGHT - 30);
 
     if (this.keys.SPACE.isDown && time - this.lastShotAt >= 210) {
       this.fireBullet(time);
