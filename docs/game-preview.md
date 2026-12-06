@@ -9,8 +9,8 @@ Requirements: Node.js 22 or 24 and npm.
 
 Open the local URL printed by Vite. Controls:
 
-- Move: WASD or arrow keys.
-- Fire: hold Space.
+- Move: WASD or arrow keys; on touch devices, use the left virtual joystick.
+- Fire: hold Space; on touch devices, hold the right FIRE button.
 - Start/restart: Space or click the game area.
 - Sound: M toggles synthesized sound effects.
 
@@ -34,4 +34,4 @@ https://vanya890.github.io/fuzzy-spork/
 
 ## Prototype boundaries
 
-This is the first playable vertical slice, not the full game. It currently includes keyboard movement, shooting, a single enemy archetype, score, escalating waves, three hull points, restart and synthesized sound effects. It has no persistence, mobile touch controls, multiplayer, or final art assets.
+This is the first playable vertical slice, not the full game. It currently includes keyboard movement, shooting, a single enemy archetype, score, escalating waves, three hull points, restart and synthesized sound effects. It has no persistence, multiplayer, or final art assets.

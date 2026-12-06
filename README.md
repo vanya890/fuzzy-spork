@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Controls: WASD or arrow keys to move, Space to fire/start/restart, M to toggle sound.
+Controls: WASD or arrow keys to move, Space to fire/start/restart, M to toggle sound. On touch devices, use the left virtual joystick and hold FIRE on the right.
 
 ### Verify the build
 
