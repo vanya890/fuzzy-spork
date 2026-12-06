@@ -6,7 +6,7 @@ project:
 
 coordination:
   task_source: github-issues
-  state_source: issues-comments-and-verified-runtime-heartbeats
+  state_source: runtime-registry-and-verified-github-metadata
   stable_branch: main
   integration_branch: develop
   task_branch_pattern: "agent/{agent_id}/issue-{issue_number}"
@@ -17,6 +17,17 @@ coordination:
     lease_ttl_seconds: 900
     stale_grace_seconds: 300
     reclaim_requires_worktree_audit: true
+
+communication:
+  primary_channel: local-markdown
+  local_directory: .agent-comms
+  local_scope: shared-device-across-worktrees
+  message_storage: one-file-per-message
+  allow_shared_append_log: false
+  routine_github_comments: false
+  github_comments: material-events-only
+  heartbeat_channel: runtime-registry
+  git_branch_chat_fallback: only-without-shared-local-storage
 
 distribution:
   strategy: equal_primary_role_quotas
