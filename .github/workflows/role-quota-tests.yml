@@ -34,6 +34,11 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Install Node.js dependencies
+        if: hashFiles('package.json') != '' && hashFiles('package-lock.json') != ''
+        run: npm ci
+      # Keep test discovery unconditional: a missing manifest must not silently skip tests.
+      # Tests needing third-party modules require the locked package files and the npm ci step above.
       - name: Run all Node.js test suites
         shell: bash
         run: |
@@ -46,6 +51,9 @@ jobs:
           else
             echo "No Node.js test suites found; skipping."
           fi
+      - name: Validate agent-swarm configuration
+        if: hashFiles('scripts/validate-agent-swarm.mjs') != ''
+        run: npm run validate:swarm
       - name: Run Python test suites
         run: python -m unittest discover -s tests -p "test_*.py" -v
       - name: Compile worktree auditor
