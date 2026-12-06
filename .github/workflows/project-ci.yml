@@ -1,0 +1,57 @@
+name: Project CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+concurrency:
+  group: project-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Node.js ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Run Node.js test suites
+        shell: bash
+        run: |
+          if compgen -G "tests/*.test.mjs" > /dev/null; then
+            node --test tests/*.test.mjs
+          else
+            echo "No Node.js test suites found; skipping."
+          fi
+      - name: Run Python test suites
+        shell: bash
+        run: |
+          if compgen -G "tests/test_*.py" > /dev/null; then
+            python -m unittest discover -s tests -p "test_*.py" -v
+          else
+            echo "No Python test suites found; skipping."
+          fi
+      - name: Compile Python coordination tools
+        shell: bash
+        run: |
+          if [ -f scripts/coordination/audit_worktrees.py ]; then
+            python -m py_compile scripts/coordination/audit_worktrees.py
+          fi
