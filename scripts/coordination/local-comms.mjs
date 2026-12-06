@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdir, readdir, writeFile, readFile, realpath } from "node:fs/promises";
+import { lstat, mkdir, readdir, writeFile, readFile, realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const MESSAGE_KINDS = new Set(["question", "answer", "decision", "blocker", "handoff", "review"]);
 const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/;
 const MAX_BODY_BYTES = 32 * 1024;
+const MESSAGE_FILENAME = /^\d{8}T\d{6}(?:\d{3})?Z_[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}_[a-f0-9]{8}\.md$/;
 
 function assertIdentifier(value, name) {
   if (typeof value !== "string" || !IDENTIFIER.test(value) || value === "." || value === "..") {
@@ -69,6 +70,48 @@ async function assertContainedDirectory(root, candidate) {
   if (relativePath === ".." || relativePath.startsWith(`..${sep}`) || isAbsolute(relativePath)) {
     throw new Error("communications thread directory resolves outside AGENT_COMMS_DIR");
   }
+}
+
+function parseMessageContent(content) {
+  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  if (lines[0] !== "---") throw new Error("message has no YAML frontmatter opening delimiter");
+  const closing = lines.indexOf("---", 1);
+  if (closing < 0) throw new Error("message has no YAML frontmatter closing delimiter");
+
+  const allowed = new Set(["thread", "from", "to", "issue", "kind", "created_at"]);
+  const values = Object.create(null);
+  for (const line of lines.slice(1, closing)) {
+    const match = line.match(/^([a-z_]+): (.*)$/);
+    if (!match) throw new Error("malformed YAML frontmatter line: " + line);
+    const key = match[1];
+    if (!allowed.has(key)) throw new Error("unknown YAML frontmatter key: " + key);
+    if (Object.hasOwn(values, key)) throw new Error("duplicate YAML frontmatter key: " + key);
+    values[key] = match[2];
+  }
+
+  for (const key of allowed) {
+    if (!Object.hasOwn(values, key)) throw new Error("missing YAML frontmatter key: " + key);
+  }
+
+  const thread = assertIdentifier(values.thread, "frontmatter thread");
+  const from = assertIdentifier(values.from, "frontmatter from");
+  const to = values.to === "all" ? "all" : assertIdentifier(values.to, "frontmatter to");
+  const issue = values.issue === "null" ? null : Number(values.issue);
+  if (issue !== null && (!Number.isSafeInteger(issue) || issue < 1)) {
+    throw new Error("frontmatter issue must be a positive safe integer or null");
+  }
+  if (!MESSAGE_KINDS.has(values.kind)) throw new Error("unsupported frontmatter kind: " + values.kind);
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(values.created_at)
+    || !Number.isFinite(Date.parse(values.created_at))
+  ) {
+    throw new Error("frontmatter created_at must be a UTC ISO-8601 timestamp");
+  }
+
+  return {
+    metadata: { thread, from, to, issue, kind: values.kind, created_at: values.created_at },
+    body: lines.slice(closing + 1).join("\n").replace(/^\n/, "").replace(/\n$/, ""),
+  };
 }
 
 export async function sendMessage(input, { commsDir, now = new Date() } = {}) {
@@ -136,6 +179,35 @@ export async function listMessages(thread, { commsDir } = {}) {
   return messages;
 }
 
+export async function readMessage(thread, filename, { commsDir } = {}) {
+  assertIdentifier(thread, "thread");
+  if (typeof filename !== "string" || !MESSAGE_FILENAME.test(filename)) {
+    throw new TypeError("name must be a message filename returned by list");
+  }
+
+  const root = commsDir ? resolve(commsDir) : resolveCommsDirectory();
+  const threadDir = join(root, "messages", thread);
+  await assertContainedDirectory(root, threadDir);
+  const target = join(threadDir, filename);
+  let metadata;
+  try {
+    metadata = await lstat(target);
+  } catch (error) {
+    throw new Error("message is unavailable: " + error.message);
+  }
+  if (metadata.isSymbolicLink() || !metadata.isFile()) {
+    throw new Error("message must be a regular file, not a symlink");
+  }
+  await assertContainedDirectory(root, target);
+
+  const content = await readFile(target, "utf8");
+  const parsed = parseMessageContent(content);
+  if (parsed.metadata.thread !== thread) {
+    throw new Error("message frontmatter thread does not match the requested thread");
+  }
+  return { filename, content, ...parsed };
+}
+
 function parseOptions(args, allowed, booleanFlags = new Set()) {
   const options = {};
   for (let index = 0; index < args.length; index += 1) {
@@ -167,6 +239,9 @@ function help() {
     "List a thread:",
     "  node scripts/coordination/local-comms.mjs list --thread issue-24 [--json]",
     "",
+    "Read one message:",
+    "  node scripts/coordination/local-comms.mjs read --thread issue-24 --name message.md",
+    "",
     "Set AGENT_COMMS_DIR to override the default shared <repository>/.agent-comms directory.",
   ].join("\n");
 }
@@ -197,6 +272,13 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
       body,
     }, { commsDir });
     process.stdout.write(`created ${result.path}\n`);
+    return 0;
+  }
+
+  if (command === "read") {
+    const options = parseOptions(rest, new Set(["thread", "name"]));
+    const message = await readMessage(options.thread, options.name, { commsDir });
+    process.stdout.write(message.content);
     return 0;
   }
 
