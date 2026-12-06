@@ -2,11 +2,12 @@
 
 import subprocess
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
 from scripts.coordination.audit_worktrees import (
+    GIT_COMMAND_TIMEOUT_SECONDS,
     audit_repository,
     find_issue_conflicts,
     main,
@@ -158,6 +159,82 @@ class AuditRepositoryTests(unittest.TestCase):
         self.assertIsNone(report["worktrees"][0]["dirty"])
         self.assertIn("missing HEAD", report["worktrees"][0]["inspection_error"])
         run.assert_called_once()
+
+    @patch("scripts.coordination.audit_worktrees.Path.is_dir", return_value=True)
+    @patch("scripts.coordination.audit_worktrees.subprocess.run")
+    def test_missing_branch_or_detached_identity_marks_worktree_incomplete(
+        self, run, _is_dir
+    ):
+        run.return_value = subprocess.CompletedProcess(
+            ["git", "worktree", "list", "--porcelain"],
+            0,
+            stdout="worktree C:/repo\nHEAD abc123\n",
+            stderr="",
+        )
+        report = audit_repository("C:/repo")
+        self.assertFalse(report["ok"])
+        self.assertIn(
+            "missing branch or detached identity",
+            report["worktrees"][0]["inspection_error"],
+        )
+        self.assertIsNone(report["worktrees"][0]["dirty"])
+        run.assert_called_once()
+
+    @patch("scripts.coordination.audit_worktrees.Path.is_dir", return_value=True)
+    @patch("scripts.coordination.audit_worktrees.subprocess.run")
+    def test_bare_worktree_is_not_checked_with_git_status(self, run, _is_dir):
+        run.return_value = subprocess.CompletedProcess(
+            ["git", "worktree", "list", "--porcelain"],
+            0,
+            stdout="worktree C:/bare\nbare\n",
+            stderr="",
+        )
+        report = audit_repository("C:/repo")
+        self.assertTrue(report["ok"])
+        self.assertTrue(report["worktrees"][0]["bare"])
+        self.assertIsNone(report["worktrees"][0]["dirty"])
+        run.assert_called_once()
+
+    @patch("scripts.coordination.audit_worktrees.Path.is_dir", return_value=True)
+    @patch("scripts.coordination.audit_worktrees.subprocess.run")
+    def test_status_timeout_marks_worktree_incomplete(self, run, _is_dir):
+        run.side_effect = [
+            subprocess.CompletedProcess(
+                ["git", "worktree", "list", "--porcelain"],
+                0,
+                stdout="worktree C:/repo\nHEAD abc123\nbranch refs/heads/main\n",
+                stderr="",
+            ),
+            subprocess.TimeoutExpired(
+                ["git", "-C", "C:/repo", "status"],
+                GIT_COMMAND_TIMEOUT_SECONDS,
+                stderr=b"git status timed out",
+            ),
+        ]
+        report = audit_repository("C:/repo")
+        self.assertFalse(report["ok"])
+        self.assertIn(
+            "git status timed out", report["worktrees"][0]["inspection_error"]
+        )
+        self.assertEqual(
+            run.call_args_list[1].kwargs["timeout"], GIT_COMMAND_TIMEOUT_SECONDS
+        )
+
+    @patch("scripts.coordination.audit_worktrees.subprocess.run")
+    def test_initial_worktree_list_timeout_returns_exit_two(self, run):
+        run.side_effect = subprocess.TimeoutExpired(
+            ["git", "worktree", "list", "--porcelain"],
+            GIT_COMMAND_TIMEOUT_SECONDS,
+            stderr="git worktree list timed out",
+        )
+        errors = StringIO()
+        with redirect_stderr(errors):
+            exit_code = main(["--repo", "C:/repo"])
+        self.assertEqual(exit_code, 2)
+        self.assertIn("timed out", errors.getvalue())
+        self.assertEqual(
+            run.call_args.kwargs["timeout"], GIT_COMMAND_TIMEOUT_SECONDS
+        )
 
     @patch("scripts.coordination.audit_worktrees.Path.is_dir", return_value=True)
     @patch("scripts.coordination.audit_worktrees.subprocess.run")

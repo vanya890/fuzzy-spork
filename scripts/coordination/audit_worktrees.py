@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 ISSUE_BRANCH_RE = re.compile(r"^agent/[^/]+/issue-(\d+)$")
+GIT_COMMAND_TIMEOUT_SECONDS = 15
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,7 @@ def audit_repository(repo: str) -> dict[str, object]:
         capture_output=True,
         text=True,
         encoding="utf-8",
+        timeout=GIT_COMMAND_TIMEOUT_SECONDS,
     )
     if not result.stdout.strip():
         raise ValueError("git worktree list returned an empty worktree inventory")
@@ -135,6 +137,14 @@ def audit_repository(repo: str) -> dict[str, object]:
                 replace(worktree, inspection_error="worktree record is missing HEAD")
             )
             continue
+        if not worktree.branch and not worktree.detached:
+            inspected.append(
+                replace(
+                    worktree,
+                    inspection_error="worktree record is missing branch or detached identity",
+                )
+            )
+            continue
 
         try:
             status = subprocess.run(
@@ -146,16 +156,20 @@ def audit_repository(repo: str) -> dict[str, object]:
                     "--porcelain",
                     "--untracked-files=normal",
                 ],
-                cwd=repo,
                 check=True,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
+                timeout=GIT_COMMAND_TIMEOUT_SECONDS,
             )
             inspected.append(replace(worktree, dirty=bool(status.stdout.strip())))
-        except (OSError, subprocess.CalledProcessError) as error:
-            detail = getattr(error, "stderr", None) or str(error)
-            inspected.append(replace(worktree, inspection_error=detail.strip()))
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            detail = getattr(error, "stderr", None)
+            if isinstance(detail, bytes):
+                detail = detail.decode("utf-8", errors="replace")
+            inspected.append(
+                replace(worktree, inspection_error=(detail or str(error)).strip())
+            )
 
     worktrees = inspected
     conflicts = find_issue_conflicts(worktrees)
@@ -182,7 +196,12 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         report = audit_repository(args.repo)
-    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+    except (
+        OSError,
+        subprocess.CalledProcessError,
+        subprocess.TimeoutExpired,
+        ValueError,
+    ) as error:
         print(f"worktree audit failed: {error}", file=sys.stderr)
         return 2
 
