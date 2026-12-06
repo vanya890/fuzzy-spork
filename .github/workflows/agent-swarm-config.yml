@@ -1,0 +1,58 @@
+name: Validate agent swarm contract
+
+on:
+  push:
+    paths:
+      - ".github/agent-swarm.yml"
+      - ".github/workflows/agent-swarm-config.yml"
+      - "schemas/**"
+      - "scripts/validate-agent-swarm.mjs"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+  pull_request:
+    paths:
+      - ".github/agent-swarm.yml"
+      - ".github/workflows/agent-swarm-config.yml"
+      - "schemas/**"
+      - "scripts/validate-agent-swarm.mjs"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-swarm-contract-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate configuration (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run configuration tests
+        run: npm test
+
+      - name: Validate checked-in policy
+        run: npm run validate:swarm

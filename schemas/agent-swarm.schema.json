@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/vanya890/fuzzy-spork/schemas/agent-swarm.schema.json",
+  "title": "fuzzy-spork agent swarm configuration",
+  "description": "Version 1 contract for the agent-swarm policy. Runtime-only invariants are checked by the validator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project",
+    "coordination",
+    "distribution",
+    "workload",
+    "pull_requests",
+    "merge",
+    "observability"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "project": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "product"],
+      "properties": {
+        "id": { "const": "fuzzy-spork" },
+        "product": { "const": "space-shooter" }
+      }
+    },
+    "coordination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_source",
+        "state_source",
+        "stable_branch",
+        "integration_branch",
+        "task_branch_pattern",
+        "max_active_tasks_per_agent",
+        "leases"
+      ],
+      "properties": {
+        "task_source": { "const": "github-issues" },
+        "state_source": {
+          "const": "issues-comments-and-verified-runtime-heartbeats",
+          "description": "GitHub stores task history; runtime session and heartbeat state are verified separately."
+        },
+        "stable_branch": { "type": "string", "minLength": 1 },
+        "integration_branch": { "type": "string", "minLength": 1 },
+        "task_branch_pattern": { "const": "agent/{agent_id}/issue-{issue_number}" },
+        "max_active_tasks_per_agent": { "type": "integer", "minimum": 1 },
+        "leases": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "heartbeat_interval_seconds",
+            "lease_ttl_seconds",
+            "stale_grace_seconds",
+            "reclaim_requires_worktree_audit"
+          ],
+          "properties": {
+            "heartbeat_interval_seconds": { "type": "integer", "minimum": 1 },
+            "lease_ttl_seconds": { "type": "integer", "minimum": 1 },
+            "stale_grace_seconds": { "type": "integer", "minimum": 1 },
+            "reclaim_requires_worktree_audit": { "const": true }
+          }
+        }
+      }
+    },
+    "distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strategy",
+        "roles",
+        "remainder_strategy",
+        "max_quota_difference",
+        "combine_roles_when_agents_below_role_count",
+        "preserve_author_reviewer_separation",
+        "allow_reviewer_to_integrate_when_pool_is_small",
+        "minimum_active_agents_for_merge"
+      ],
+      "properties": {
+        "strategy": { "const": "equal_primary_role_quotas" },
+        "roles": {
+          "type": "array",
+          "minItems": 7,
+          "maxItems": 7,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "coordinator",
+              "planner",
+              "implementer",
+              "reviewer",
+              "verifier",
+              "commenter",
+              "integrator"
+            ]
+          }
+        },
+        "remainder_strategy": { "const": "rotate_by_longest_underallocation" },
+        "max_quota_difference": { "const": 1 },
+        "combine_roles_when_agents_below_role_count": {
+          "const": true,
+          "description": "Enables documented role combinations when the active agent pool is smaller than the role count; it never bypasses independent review or integration."
+        },
+        "preserve_author_reviewer_separation": { "const": true },
+        "allow_reviewer_to_integrate_when_pool_is_small": {
+          "type": "boolean",
+          "description": "False disables this pairing. True permits it only in a small pool and only when author, reviewer and integrator remain separated as required by the role matrix."
+        },
+        "minimum_active_agents_for_merge": { "type": "integer", "minimum": 2 }
+      }
+    },
+    "workload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "default_task_points",
+        "assignment_strategy",
+        "max_open_claims_per_agent",
+        "rebalance_only_between_tasks"
+      ],
+      "properties": {
+        "default_task_points": { "type": "integer", "minimum": 1 },
+        "assignment_strategy": { "const": "skill_match_then_lowest_weighted_load" },
+        "max_open_claims_per_agent": { "type": "integer", "minimum": 1 },
+        "rebalance_only_between_tasks": { "const": true }
+      }
+    },
+    "pull_requests": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_prs_enabled",
+        "batch_compatible_changes",
+        "batch_requires_shared_epic_or_dependency",
+        "initial_max_candidates_per_batch",
+        "do_not_combine_unrelated_changes",
+        "require_review_of_final_combined_diff",
+        "close_superseded_candidates_with_final_pr_link"
+      ],
+      "properties": {
+        "candidate_prs_enabled": { "type": "boolean" },
+        "batch_compatible_changes": { "type": "boolean" },
+        "batch_requires_shared_epic_or_dependency": { "const": true },
+        "initial_max_candidates_per_batch": { "type": "integer", "minimum": 1 },
+        "do_not_combine_unrelated_changes": { "const": true },
+        "require_review_of_final_combined_diff": { "const": true },
+        "close_superseded_candidates_with_final_pr_link": { "const": true }
+      }
+    },
+    "merge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "enabled",
+        "target_branch",
+        "require_independent_review",
+        "minimum_independent_reviews",
+        "require_all_required_checks_success",
+        "require_no_unresolved_blocking_threads",
+        "require_up_to_date_base",
+        "forbid_force_push",
+        "promotion_to_main_requires_release_gate"
+      ],
+      "properties": {
+        "mode": { "const": "gated_autonomous" },
+        "enabled": {
+          "const": false,
+          "description": "Autonomous merge remains disabled until runtime identity, CI, branch protection and policy gates are implemented and verified."
+        },
+        "target_branch": { "type": "string", "minLength": 1 },
+        "require_independent_review": { "const": true },
+        "minimum_independent_reviews": { "type": "integer", "minimum": 1 },
+        "require_all_required_checks_success": { "const": true },
+        "require_no_unresolved_blocking_threads": { "const": true },
+        "require_up_to_date_base": { "const": true },
+        "forbid_force_push": { "const": true },
+        "promotion_to_main_requires_release_gate": { "const": true }
+      }
+    },
+    "observability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "require_stable_agent_id",
+        "require_runtime_session_id",
+        "require_heartbeat",
+        "require_task_checkpoint",
+        "persist_command_and_ci_results"
+      ],
+      "properties": {
+        "require_stable_agent_id": { "const": true },
+        "require_runtime_session_id": { "const": true },
+        "require_heartbeat": { "const": true },
+        "require_task_checkpoint": { "const": true },
+        "persist_command_and_ci_results": { "const": true }
+      }
+    }
+  }
+}
