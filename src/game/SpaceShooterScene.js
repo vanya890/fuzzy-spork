@@ -7,6 +7,7 @@ import {
   spawnIntervalForWave
 } from "./rules.js";
 import { createAudioBus } from "./audio.mjs";
+import { createTouchControls } from "./touch-controls.js";
 
 const WIDTH = 960;
 const HEIGHT = 640;
@@ -66,6 +67,8 @@ export class SpaceShooterScene extends Phaser.Scene {
 
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys("W,A,S,D,SPACE,M");
+    if (this.sys.game.device.input.touch) this.input.addPointer(1);
+    this.touchControls = createTouchControls(this, { width: WIDTH, height: HEIGHT });
     this.input.once("pointerdown", () => {
       void this.audio.unlock();
     });
@@ -73,6 +76,7 @@ export class SpaceShooterScene extends Phaser.Scene {
       void this.audio.unlock();
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.touchControls.destroy();
       void this.audio.dispose();
     });
 
@@ -86,7 +90,7 @@ export class SpaceShooterScene extends Phaser.Scene {
     this.showOverlay(
       "STARFALL",
       "A quiet sector. A very loud problem.",
-      "MOVE  WASD / ARROWS     FIRE  SPACE",
+      "MOVE  WASD / ARROWS / STICK     FIRE  SPACE / BUTTON",
       "PRESS SPACE OR CLICK TO START"
     );
   }
@@ -188,11 +192,19 @@ export class SpaceShooterScene extends Phaser.Scene {
     if (this.cursors.up.isDown || this.keys.W.isDown) moveY -= 1;
     if (this.cursors.down.isDown || this.keys.S.isDown) moveY += 1;
 
-    const length = Math.hypot(moveX, moveY) || 1;
-    this.player.x = clamp(this.player.x + (moveX / length) * PLAYER_SPEED * seconds, 24, WIDTH - 24);
-    this.player.y = clamp(this.player.y + (moveY / length) * PLAYER_SPEED * seconds, 90, HEIGHT - 30);
+    const touchMovement = this.touchControls.getMovementVector();
+    moveX += touchMovement.x;
+    moveY += touchMovement.y;
 
-    if (this.keys.SPACE.isDown && time - this.lastShotAt >= 210) {
+    const length = Math.hypot(moveX, moveY);
+    if (length > 1) {
+      moveX /= length;
+      moveY /= length;
+    }
+    this.player.x = clamp(this.player.x + moveX * PLAYER_SPEED * seconds, 24, WIDTH - 24);
+    this.player.y = clamp(this.player.y + moveY * PLAYER_SPEED * seconds, 90, HEIGHT - 30);
+
+    if ((this.keys.SPACE.isDown || this.touchControls.isFiring()) && time - this.lastShotAt >= 210) {
       this.fireBullet(time);
     }
 
