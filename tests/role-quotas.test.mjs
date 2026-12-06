@@ -122,6 +122,13 @@ test("rejects malformed inputs and unknown persisted role keys", () => {
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: -1, roles }), /activeAgentCount/);
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1.5, roles }), /activeAgentCount/);
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles: [] }), /roles/);
+  assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles: new Array(1) }), /dense array/);
+  const sparseRoleOrder = [...roles];
+  delete sparseRoleOrder[2];
+  assert.throws(
+    () => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessRoleOrder: sparseRoleOrder }),
+    /dense array/,
+  );
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles: ["reviewer", "reviewer"] }), /unique/);
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, tieBreakStart: 7 }), /tieBreakStart/);
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessDebt: { unknown: 0 }, fairnessRoleOrder: roles }), /unknown roles/);

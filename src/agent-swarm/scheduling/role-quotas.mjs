@@ -20,8 +20,13 @@ export function calculateRoleQuotas({
     throw new TypeError("roles must be a non-empty array");
   }
 
-  if (roles.some((role) => typeof role !== "string" || role.trim() === "")) {
-    throw new TypeError("every role must be a non-empty string");
+  for (let index = 0; index < roles.length; index += 1) {
+    if (!Object.hasOwn(roles, index)) {
+      throw new TypeError("roles must be a dense array without holes");
+    }
+    if (typeof roles[index] !== "string" || roles[index].trim() === "") {
+      throw new TypeError("every role must be a non-empty string");
+    }
   }
 
   if (new Set(roles).size !== roles.length) {
@@ -43,9 +48,17 @@ export function calculateRoleQuotas({
   if (
     !Array.isArray(fairnessRoleOrder)
     || fairnessRoleOrder.length !== roleCount
-    || fairnessRoleOrder.some((role, index) => role !== roles[index])
   ) {
     throw new TypeError("fairnessRoleOrder must match the current ordered roles list");
+  }
+
+  for (let index = 0; index < fairnessRoleOrder.length; index += 1) {
+    if (
+      !Object.hasOwn(fairnessRoleOrder, index)
+      || fairnessRoleOrder[index] !== roles[index]
+    ) {
+      throw new TypeError("fairnessRoleOrder must be a dense array matching the current ordered roles list");
+    }
   }
 
   if (!Number.isSafeInteger(tieBreakStart) || tieBreakStart < 0 || tieBreakStart >= roleCount) {
