@@ -6,6 +6,12 @@ import {
   enemySpeedForWave,
   spawnIntervalForWave
 } from "./rules.js";
+import {
+  getArchetype,
+  selectArchetype,
+  applyEnemyDamage,
+  enemyHorizontalPosition
+} from "./enemy-archetypes.js";
 import { createAudioBus } from "./audio.mjs";
 import { createTouchControls } from "./touch-controls.js";
 import { createBestScoreStore } from "./best-score.js";
@@ -239,13 +245,31 @@ export class SpaceShooterScene extends Phaser.Scene {
 
   spawnEnemy() {
     const x = Phaser.Math.Between(28, WIDTH - 28);
+    const archetypeName = selectArchetype(this.wave);
+    const archetype = getArchetype(archetypeName);
+    const baseSpeed = enemySpeedForWave(this.wave);
+
     const enemy = this.add
       .triangle(x, -25, 0, -18, 17, 15, -17, 15, 0xff6384)
       .setStrokeStyle(2, 0xffc0d0)
       .setDepth(6);
-    enemy.radius = 14;
-    enemy.speed = enemySpeedForWave(this.wave) * Phaser.Math.FloatBetween(0.82, 1.18);
+
+    if (archetype.tint !== 0xffffff) {
+      enemy.setFillStyle(archetype.tint);
+      enemy.setStrokeStyle(2, archetype.tint);
+    }
+    enemy.setScale(archetype.radius / 14);
+
+    enemy.radius = archetype.radius;
+    enemy.health = archetype.health;
+    enemy.scoreValue = archetype.score;
+    enemy.speed = baseSpeed * archetype.speedMultiplier;
     enemy.drift = Phaser.Math.FloatBetween(-42, 42);
+    enemy.archetype = archetypeName;
+    enemy.spawnX = x;
+    enemy.spawnTime = this.time.now;
+    enemy.zigzagPhase = Phaser.Math.FloatBetween(0, Math.PI * 2);
+
     this.enemies.push(enemy);
   }
 
@@ -261,13 +285,17 @@ export class SpaceShooterScene extends Phaser.Scene {
           continue;
         }
 
-        enemy.destroy();
-        this.enemies.splice(enemyIndex, 1);
-        this.audio.explosion();
-        this.score += 100;
-        this.bestScore = this.bestScoreStore.save(this.score);
-        this.wave = waveForScore(this.score);
-        this.updateHud();
+        const hitResult = applyEnemyDamage(enemy.health);
+        enemy.health = hitResult.health;
+        if (hitResult.destroyed) {
+          enemy.destroy();
+          this.enemies.splice(enemyIndex, 1);
+          this.audio.explosion();
+          this.score += enemy.scoreValue;
+          this.bestScore = this.bestScoreStore.save(this.score);
+          this.wave = waveForScore(this.score);
+          this.updateHud();
+        }
         hit = true;
         break;
       }
@@ -282,8 +310,19 @@ export class SpaceShooterScene extends Phaser.Scene {
   updateEnemies(seconds, time) {
     for (let index = this.enemies.length - 1; index >= 0; index -= 1) {
       const enemy = this.enemies[index];
+      const elapsed = (time - enemy.spawnTime) / 1000;
+      enemy.x = enemyHorizontalPosition(
+        enemy.archetype,
+        enemy.spawnX,
+        enemy.x,
+        enemy.drift,
+        elapsed,
+        seconds,
+        enemy.zigzagPhase,
+        enemy.radius,
+        WIDTH - enemy.radius
+      );
       enemy.y += enemy.speed * seconds;
-      enemy.x = clamp(enemy.x + enemy.drift * seconds, 18, WIDTH - 18);
 
       if (
         time >= this.invulnerableUntil &&
