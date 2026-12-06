@@ -1,27 +1,38 @@
-name: Role quota tests
+name: Project CI
 
 on:
   pull_request:
     paths:
       - "src/agent-swarm/scheduling/**"
       - "tests/role-quotas.test.mjs"
+      - "tests/test_audit_worktrees.py"
+      - "scripts/coordination/audit_worktrees.py"
       - "docs/coordination/role-quota-calculator.md"
+      - "docs/coordination/worktree-audit.md"
       - ".github/workflows/role-quota-tests.yml"
   push:
     branches:
       - "main"
+      - "develop"
       - "agent/**"
     paths:
       - "src/agent-swarm/scheduling/**"
       - "tests/role-quotas.test.mjs"
+      - "tests/test_audit_worktrees.py"
+      - "scripts/coordination/audit_worktrees.py"
       - "docs/coordination/role-quota-calculator.md"
+      - "docs/coordination/worktree-audit.md"
       - ".github/workflows/role-quota-tests.yml"
 
 permissions:
   contents: read
 
+concurrency:
+  group: project-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  role-quota-tests:
+  project-ci:
     name: Node.js ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     strategy:
@@ -35,5 +46,13 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - name: Run role quota tests
         run: node --test tests/role-quotas.test.mjs
+      - name: Run worktree audit tests
+        run: python -m unittest discover -s tests -p "test_audit_worktrees.py" -v
+      - name: Compile worktree auditor
+        run: python -m py_compile scripts/coordination/audit_worktrees.py
