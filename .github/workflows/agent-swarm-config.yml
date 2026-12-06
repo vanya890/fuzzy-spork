@@ -11,14 +11,6 @@ on:
       - "package.json"
       - "package-lock.json"
   pull_request:
-    paths:
-      - ".github/agent-swarm.yml"
-      - ".github/workflows/agent-swarm-config.yml"
-      - "schemas/**"
-      - "scripts/validate-agent-swarm.mjs"
-      - "tests/**"
-      - "package.json"
-      - "package-lock.json"
 
 permissions:
   contents: read
@@ -29,7 +21,7 @@ concurrency:
 
 jobs:
   validate:
-    name: Validate configuration (Node ${{ matrix.node-version }})
+    name: Node.js ${{ matrix.node-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
