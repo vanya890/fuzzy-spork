@@ -67,7 +67,7 @@ export function resolveCommsRoot({ cwd = process.cwd(), env = process.env, git =
     commonDir = git(["rev-parse", "--git-common-dir"], cwd);
   }
   if (!commonDir) fail("Git returned an empty common directory.");
-  return path.dirname(path.resolve(cwd, commonDir));
+  return path.join(path.dirname(path.resolve(cwd, commonDir)), ".agent-comms");
 }
 
 async function assertRealDirectory(directory, label) {

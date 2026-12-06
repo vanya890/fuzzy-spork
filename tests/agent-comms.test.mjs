@@ -74,7 +74,7 @@ test("linked worktrees resolve to the shared repository root", async () => {
     execFileSync("git", ["-C", repository, "commit", "-m", "initial"], { stdio: "ignore" });
     execFileSync("git", ["-C", repository, "worktree", "add", "-b", "agent/test", worktree], { stdio: "ignore" });
 
-    assert.equal(resolveCommsRoot({ cwd: worktree, env: {} }), repository);
+    assert.equal(resolveCommsRoot({ cwd: worktree, env: {} }), path.join(repository, ".agent-comms"));
   } finally {
     await rm(parent, { recursive: true, force: true });
   }
