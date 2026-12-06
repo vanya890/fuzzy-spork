@@ -13,6 +13,57 @@ const PLACEHOLDERS = [
   /^\s*Отделите подтверждённые факты от предположений\.?\s*$/i,
 ];
 
+function stripHtmlComments(markdown) {
+  const visible = [];
+  let inComment = false;
+  let fence = null;
+
+  for (const line of markdown.replace(/\r\n?/g, "\n").split("\n")) {
+    const fenceLine = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      visible.push(line);
+      if (
+        fenceLine
+        && fenceLine[1][0] === fence[0]
+        && fenceLine[1].length >= fence.length
+        && fenceLine[2].trim() === ""
+      ) fence = null;
+      continue;
+    }
+    if (!inComment && fenceLine) {
+      fence = fenceLine[1];
+      visible.push(line);
+      continue;
+    }
+
+    let index = 0;
+    let output = "";
+    while (index < line.length) {
+      if (inComment) {
+        const end = line.indexOf("-->", index);
+        if (end < 0) {
+          index = line.length;
+          break;
+        }
+        inComment = false;
+        index = end + 3;
+        continue;
+      }
+
+      const start = line.indexOf("<!--", index);
+      if (start < 0) {
+        output += line.slice(index);
+        break;
+      }
+      output += line.slice(index, start);
+      inComment = true;
+      index = start + 4;
+    }
+    visible.push(output);
+  }
+  return visible.join("\n");
+}
+
 function sectionsOf(markdown) {
   const result = new Map();
   const counts = new Map();
@@ -47,7 +98,7 @@ function contentLines(lines) {
 function validateIssueBody(markdown) {
   const errors = [];
   if (typeof markdown !== "string" || !markdown.trim()) return ["Issue body is empty."];
-  const parsed = sectionsOf(markdown);
+  const parsed = sectionsOf(stripHtmlComments(markdown));
   const sections = parsed.sections;
   for (const name of REQUIRED_SECTIONS) {
     if (!sections.has(name)) errors.push('Missing required section: "## ' + name + '".');

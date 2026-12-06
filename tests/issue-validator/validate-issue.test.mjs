@@ -75,6 +75,15 @@ test("CLI accepts valid Markdown from stdin", () => {
   assert.match(result.stdout, /validation: PASS/);
 });
 test("rejects an empty body", () => assert.match(validateIssueBody("")[0], /empty/i));
+test("preserves literal HTML comments inside fenced code blocks", () => {
+  const issue = validIssue.replace("Сейчас шаблон не проверяется автоматически, поэтому неполные задачи могут попасть в очередь.", "Пример:\n```md\n<!-- literal example -->\n## Цель\n```\nВидимый контекст.");
+  assert.deepEqual(validateIssueBody(issue), []);
+});
+test("rejects task sections hidden inside HTML comments", () => {
+  const hiddenIssue = "<!--\n" + validIssue + "\n-->";
+  const errors = validateIssueBody(hiddenIssue);
+  assert.ok(errors.some((error) => error.includes("Missing required section")));
+});
 test("ignores headings inside fenced code blocks", () => {
   const issue = validIssue.replace("Сейчас шаблон не проверяется автоматически, поэтому неполные задачи могут попасть в очередь.", "Пример входных данных:\n```md\n## Цель\n```");
   assert.deepEqual(validateIssueBody(issue), []);
