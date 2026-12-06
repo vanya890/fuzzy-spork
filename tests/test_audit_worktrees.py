@@ -2,11 +2,14 @@
 
 import subprocess
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 
 from scripts.coordination.audit_worktrees import (
     audit_repository,
     find_issue_conflicts,
+    main,
     parse_worktrees,
 )
 
@@ -72,10 +75,10 @@ branch refs/heads/docs/issue-7
         item = parse_worktrees(output, path_exists=lambda _: True)[0]
         self.assertIsNone(item.issue_number)
 
-    def test_empty_input_is_valid(self):
+    def test_empty_input_is_valid_for_the_pure_parser(self):
         self.assertEqual(parse_worktrees(""), [])
 
-    def test_partial_record_without_head_is_retained(self):
+    def test_partial_record_without_head_is_retained_for_audit(self):
         output = """worktree C:/partial
 branch refs/heads/agent/bot/issue-13
 """
@@ -131,6 +134,58 @@ class AuditRepositoryTests(unittest.TestCase):
         self.assertFalse(report["ok"])
         self.assertIsNone(report["worktrees"][0]["dirty"])
         self.assertIn("not a git repository", report["worktrees"][0]["inspection_error"])
+
+    @patch("scripts.coordination.audit_worktrees.subprocess.run")
+    def test_rejects_empty_worktree_inventory(self, run):
+        run.return_value = subprocess.CompletedProcess(
+            ["git", "worktree", "list", "--porcelain"], 0, stdout="", stderr=""
+        )
+        with self.assertRaisesRegex(ValueError, "empty worktree inventory"):
+            audit_repository("C:/repo")
+        run.assert_called_once()
+
+    @patch("scripts.coordination.audit_worktrees.Path.is_dir", return_value=True)
+    @patch("scripts.coordination.audit_worktrees.subprocess.run")
+    def test_missing_head_marks_non_bare_worktree_incomplete(self, run, _is_dir):
+        run.return_value = subprocess.CompletedProcess(
+            ["git", "worktree", "list", "--porcelain"],
+            0,
+            stdout="worktree C:/repo\nbranch refs/heads/agent/bot/issue-13\n",
+            stderr="",
+        )
+        report = audit_repository("C:/repo")
+        self.assertFalse(report["ok"])
+        self.assertIsNone(report["worktrees"][0]["dirty"])
+        self.assertIn("missing HEAD", report["worktrees"][0]["inspection_error"])
+        run.assert_called_once()
+
+    @patch("scripts.coordination.audit_worktrees.Path.is_dir", return_value=True)
+    @patch("scripts.coordination.audit_worktrees.subprocess.run")
+    def test_human_output_includes_locked_and_prunable_flags(self, run, _is_dir):
+        run.side_effect = [
+            subprocess.CompletedProcess(
+                ["git", "worktree", "list", "--porcelain"],
+                0,
+                stdout=(
+                    "worktree C:/repo\nHEAD abc123\n"
+                    "branch refs/heads/agent/bot/issue-13\n"
+                    "locked maintenance\nprunable stale\n"
+                ),
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                ["git", "-C", "C:/repo", "status", "--porcelain", "--untracked-files=normal"],
+                0,
+                stdout="",
+                stderr="",
+            ),
+        ]
+        output = StringIO()
+        with redirect_stdout(output):
+            exit_code = main(["--repo", "C:/repo"])
+        self.assertEqual(exit_code, 0)
+        self.assertIn("locked", output.getvalue())
+        self.assertIn("prunable", output.getvalue())
 
 
 if __name__ == "__main__":
