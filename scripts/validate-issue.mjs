@@ -12,14 +12,30 @@ const PLACEHOLDERS = [
   /^\s*Почему задача нужна\??\s*$/i,
   /^\s*Отделите подтверждённые факты от предположений\.?\s*$/i,
 ];
+const BACKTICK = String.fromCharCode(96);
+const FENCE_PATTERN = new RegExp("^ {0,3}(" + BACKTICK + "{3,}|~{3,})(.*)$");
+
+function findClosingBacktickRun(line, start, length) {
+  let index = start;
+  while (index < line.length) {
+    const position = line.indexOf(BACKTICK, index);
+    if (position < 0) return -1;
+    let end = position;
+    while (line[end] === BACKTICK) end += 1;
+    if (end - position === length) return position;
+    index = end;
+  }
+  return -1;
+}
 
 function stripHtmlComments(markdown) {
   const visible = [];
   let inComment = false;
   let fence = null;
+  let inlineCodeTicks = 0;
 
   for (const line of markdown.replace(/\r\n?/g, "\n").split("\n")) {
-    const fenceLine = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
+    const fenceLine = line.match(FENCE_PATTERN);
     if (fence) {
       visible.push(line);
       if (
@@ -30,7 +46,7 @@ function stripHtmlComments(markdown) {
       ) fence = null;
       continue;
     }
-    if (!inComment && fenceLine) {
+    if (!inComment && inlineCodeTicks === 0 && fenceLine) {
       fence = fenceLine[1];
       visible.push(line);
       continue;
@@ -41,23 +57,47 @@ function stripHtmlComments(markdown) {
     while (index < line.length) {
       if (inComment) {
         const end = line.indexOf("-->", index);
-        if (end < 0) {
-          index = line.length;
-          break;
-        }
+        if (end < 0) break;
         inComment = false;
         index = end + 3;
         continue;
       }
 
-      const start = line.indexOf("<!--", index);
-      if (start < 0) {
-        output += line.slice(index);
-        break;
+      if (inlineCodeTicks > 0) {
+        const end = findClosingBacktickRun(line, index, inlineCodeTicks);
+        if (end < 0) {
+          output += " ".repeat(line.length - index);
+          break;
+        }
+        output += " ".repeat(end + inlineCodeTicks - index);
+        index = end + inlineCodeTicks;
+        inlineCodeTicks = 0;
+        continue;
       }
-      output += line.slice(index, start);
-      inComment = true;
-      index = start + 4;
+
+      if (line[index] === BACKTICK) {
+        let end = index;
+        while (line[end] === BACKTICK) end += 1;
+        const runLength = end - index;
+        const closing = findClosingBacktickRun(line, end, runLength);
+        if (closing < 0) {
+          output += " ".repeat(line.length - index);
+          inlineCodeTicks = runLength;
+          break;
+        }
+        output += " ".repeat(closing + runLength - index);
+        index = closing + runLength;
+        continue;
+      }
+
+      if (line.startsWith("<!--", index)) {
+        inComment = true;
+        index += 4;
+        continue;
+      }
+
+      output += line[index];
+      index += 1;
     }
     visible.push(output);
   }
@@ -70,9 +110,14 @@ function sectionsOf(markdown) {
   let active = null;
   let fence = null;
   for (const line of markdown.replace(/\r\n?/g, "\n").split("\n")) {
-    const fenceLine = line.match(/^\s*(\`{3,}|~{3,})/);
+    const fenceLine = line.match(FENCE_PATTERN);
     if (fence) {
-      if (fenceLine && fenceLine[1][0] === fence[0] && fenceLine[1].length >= fence.length) fence = null;
+      if (
+        fenceLine
+        && fenceLine[1][0] === fence[0]
+        && fenceLine[1].length >= fence.length
+        && fenceLine[2].trim() === ""
+      ) fence = null;
       continue;
     }
     if (fenceLine) {
@@ -88,16 +133,20 @@ function sectionsOf(markdown) {
   }
   return { sections: result, counts };
 }
+
 function placeholder(line) {
   const value = line.trim().replace(/^[-*]\s+/, "").replace(/^\[[ xX]\]\s+/, "").trim();
   return !value || PLACEHOLDERS.some((pattern) => pattern.test(value));
 }
+
 function contentLines(lines) {
   return lines.filter((line) => line.trim() && !/^\*\*[^*]+\*\*$/.test(line.trim()));
 }
+
 function validateIssueBody(markdown) {
   const errors = [];
   if (typeof markdown !== "string" || !markdown.trim()) return ["Issue body is empty."];
+
   const parsed = sectionsOf(stripHtmlComments(markdown));
   const sections = parsed.sections;
   for (const name of REQUIRED_SECTIONS) {
@@ -109,7 +158,10 @@ function validateIssueBody(markdown) {
   if (!contentLines(sections.get("Цель")).some((line) => !placeholder(line))) errors.push('Section "Цель" needs a concrete goal.');
   if (!contentLines(sections.get("Контекст")).some((line) => !placeholder(line))) errors.push('Section "Контекст" needs meaningful context.');
 
-  const criteria = sections.get("Критерии приёмки").map((line) => line.match(/^\s*-\s+\[\s*[xX]?\s*\]\s+(.+?)\s*$/)).filter(Boolean).map((match) => match[1]);
+  const criteria = sections.get("Критерии приёмки")
+    .map((line) => line.match(/^\s*-\s+\[\s*[xX]?\s*\]\s+(.+?)\s*$/))
+    .filter(Boolean)
+    .map((match) => match[1]);
   if (!criteria.length) errors.push('Section "Критерии приёмки" needs at least one "- [ ]" criterion.');
   else if (criteria.some(placeholder)) errors.push('Section "Критерии приёмки" contains an empty or placeholder criterion.');
 
@@ -126,8 +178,17 @@ function validateIssueBody(markdown) {
     }
   }
 
-  const dependencies = sections.get("Зависимости").join("\n");
-  for (const field of ["Blocks:", "Blocked by:", "Related:"]) if (!dependencies.includes(field)) errors.push('Section "Зависимости" is missing "' + field + '".');
+  const dependencyLines = sections.get("Зависимости");
+  const dependencyFields = [
+    { name: "Blocks:", pattern: /^\s*-\s*Blocks:\s*(.*?)\s*$/i },
+    { name: "Blocked by:", pattern: /^\s*-\s*Blocked by:\s*(.*?)\s*$/i },
+    { name: "Related:", pattern: /^\s*-\s*Related:\s*(.*?)\s*$/i },
+  ];
+  for (const field of dependencyFields) {
+    const matches = dependencyLines.map((line) => line.match(field.pattern)).filter(Boolean);
+    if (matches.length === 0) errors.push('Section "Зависимости" is missing "' + field.name + '".');
+    else if (matches.length > 1) errors.push('Section "Зависимости" contains duplicate "' + field.name + '" fields.');
+  }
 
   const sizing = sections.get("Приоритет и оценка").join("\n");
   if (!/^\s*-\s*Priority:\s*P[0-3]\s*$/im.test(sizing)) errors.push('Priority must be P0, P1, P2 or P3.');
@@ -142,6 +203,7 @@ function validateIssueBody(markdown) {
   }
   return errors;
 }
+
 async function writeSummary(report) {
   const path = process.env.GITHUB_STEP_SUMMARY;
   if (path) {
@@ -149,6 +211,7 @@ async function writeSummary(report) {
     await appendFile(path, report + "\n", "utf8");
   }
 }
+
 async function main(args) {
   let body;
   if (args.length === 1 && args[0] === "--help") {
@@ -180,7 +243,9 @@ async function main(args) {
   await writeSummary(report);
   return 0;
 }
+
 export { validateIssueBody };
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).then((code) => { process.exitCode = code; }).catch(async (error) => {
     const message = "Issue validation could not run: " + error.message;

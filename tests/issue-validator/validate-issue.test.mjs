@@ -75,6 +75,25 @@ test("CLI accepts valid Markdown from stdin", () => {
   assert.match(result.stdout, /validation: PASS/);
 });
 test("rejects an empty body", () => assert.match(validateIssueBody("")[0], /empty/i));
+test("preserves inline code spans containing comment markers", () => {
+  const tick = String.fromCharCode(96);
+  const replacement = "Use " + tick + "<!--" + tick + " literally.\n"
+    + tick + "example\n## Цель\n" + tick + " is not a section.";
+  const issue = validIssue.replace("Сейчас шаблон не проверяется автоматически, поэтому неполные задачи могут попасть в очередь.", replacement);
+  assert.deepEqual(validateIssueBody(issue), []);
+});
+test("requires dependency fields as anchored list items", () => {
+  const issue = validIssue
+    .replace("- Blocks:", "No dependencies; labels Blocks:")
+    .replace("- Blocked by: #4", "Not Blocked by: #4");
+  const errors = validateIssueBody(issue);
+  assert.ok(errors.some((error) => error.includes('missing "Blocks:"')));
+  assert.ok(errors.some((error) => error.includes('missing "Blocked by:"')));
+});
+test("rejects duplicate dependency fields", () => {
+  const issue = validIssue.replace("- Blocks:", "- Blocks:\n- Blocks: #99");
+  assert.ok(validateIssueBody(issue).some((error) => error.includes('duplicate "Blocks:"')));
+});
 test("preserves literal HTML comments inside fenced code blocks", () => {
   const issue = validIssue.replace("Сейчас шаблон не проверяется автоматически, поэтому неполные задачи могут попасть в очередь.", "Пример:\n```md\n<!-- literal example -->\n## Цель\n```\nВидимый контекст.");
   assert.deepEqual(validateIssueBody(issue), []);
