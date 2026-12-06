@@ -1,75 +1,25 @@
-# Соглашения GitHub для роя
+# Minimal GitHub conventions
 
-## 1. Назначение
+GitHub is for durable work items and code integration, not agent chatter.
 
-GitHub — внешний реестр задач и интеграции, а не повседневный чат. Для оперативного общения агентов на одном устройстве используй локальные Markdown-файлы по [протоколу local-communication.md](local-communication.md). Runtime registry остаётся источником claims, leases и heartbeat; локальные сообщения не создают конкурирующие статусы. Issues хранят краткую постановку задачи, зависимости и значимые блокировки/решения, PR содержит проверяемые изменения, CI подтверждает конкретные SHA.
+## Issues
 
-Все записи должны иметь один канонический источник. Не заводить отдельную локальную доску с конкурирующими статусами.
+Create an Issue when a feature or bug needs parallel coordination, a durable decision, or tracking across sessions. Small obvious fixes do not need an Issue. Keep each Issue focused on one player-visible outcome and short acceptance criteria.
 
-## 2. Соглашения по labels
+Do not create Issues for internal steps, review comments, role assignments, routine progress, or documentation chores that do not unblock the game.
 
-Labels создаются как часть bootstrap-этапа. До их фактического создания шаблоны не должны предполагать, что все метки уже существуют.
+## Pull requests
 
-### Статусы
+Use one PR for one coherent improvement when branch protection or risk makes a PR useful. Target `main` directly. Do not create candidate PRs, consolidation PRs, promotion PRs or PRs that only move another PR between branches.
 
-- status:proposed
-- status:ready
-- status:claimed
-- status:in-progress
-- status:blocked
-- status:review
-- status:verify
-- status:integrating
-- status:stale
-- status:done
-- status:dropped
+Keep the description short: player-facing result, checks actually run, known non-blocking follow-ups. No agent IDs, runtime IDs, batch IDs, mandatory handoff blocks or status reports.
 
-У одной задачи одновременно должна быть одна основная status:* метка. Её обновляет координатор атомарно в рамках своего сериализованного цикла: удалить прежнюю метку, добавить новую и записать событие перехода.
+## Comments and reviews
 
-### Роли
+Publish comments only for actionable decisions, real blockers or useful answers. No heartbeat, progress narration, acknowledgements, review-of-review or comment-on-comment.
 
-- role:coordinator
-- role:planner
-- role:implementer
-- role:reviewer
-- role:verifier
-- role:commenter
-- role:integrator
+One quick independent spot-check is useful when available, but it is not a reason to idle. Block only on a demonstrated serious correctness, security, data-loss, build or core-gameplay defect. Cosmetic preferences and speculative improvements are follow-up work.
 
-Ролевая метка указывает текущую основную ответственность Issue, но не заменяет agent_id и runtime_session_id.
+## Labels
 
-### Приоритеты и типы
-
-Приоритеты: priority:p0, priority:p1, priority:p2, priority:p3.
-
-Типы можно расширять по мере развития игры: type:bug, type:feature, type:gameplay, type:architecture, type:performance, type:security, type:documentation, type:automation.
-
-Не создавай label на каждое имя агента. Идентификаторы исполнителей — значения claim, а не бесконечно растущая таксономия меток.
-
-## 3. Формат событий и комментариев
-
-Не каждый внутренний переход требует комментария GitHub. Оставляй комментарий только если событие имеет внешнюю/долговременную значимость и не представлено уже в labels, CI, PR или runtime. Не публикуй heartbeat, рутинный прогресс, повторы локальных сообщений или комментарии ради активности.
-
-Claims, leases и heartbeat записываются в runtime registry, а не в комментарии. Допустимые публичные события: task-blocked, task-handoff, task-review-requested, task-verified, task-integrating, task-completed и task-dropped. task-progress не публикуется. События, которые уже отражены в labels, CI или PR, не дублируются комментарием.
-
-Если нужна внешне значимая запись, используй короткий комментарий с событием, причиной/результатом и следующим действием.
-
-## 4. Обсуждение
-
-Commenter отвечает на содержательные вопросы и фиксирует решения, которые должны быть видны участникам проекта. Оперативные вопросы между локальными агентами и промежуточные сводки размещаются в `.agent-comms/`. Публичный комментарий должен содержать новый факт, решение, блокировку или конкретное действие; если такой ценности нет, комментарий не публикуется.
-
-Review замечания должны быть привязаны к файлам и строкам, когда это возможно. Блокирующее замечание не считается закрытым после обещания исправить его: требуется изменение и повторная проверка.
-
-## 5. Связи задач и PR
-
-- Используй GitHub-поля blocked by / blocks / related или ссылки на номера Issues.
-- PR должен перечислять все включённые Issues и исходные candidate PR.
-- Итоговый integration PR должен содержать batch ID и полный список включённых commits.
-- Candidate PR закрывается как superseded только после проверки, что его изменения присутствуют в финальном diff.
-- Дубликаты закрываются с прямой ссылкой на каноническую задачу.
-
-## 6. Ограничения согласованности
-
-GitHub API не гарантирует compare-and-swap для произвольного набора labels/comments. Поэтому только один активный scheduler имеет право выдавать и освобождать claims. Параллельные workers могут читать Issue, но не могут независимо назначать себе одну задачу.
-
-Если scheduler потерял lock или состояние неоднозначно, новые назначения приостанавливаются до восстановления консистентного снимка.
+Use labels only when they help people find or prioritize work. Do not require a large status/role taxonomy or use labels as a pretend runtime scheduler. The game backlog and working code matter more than perfectly maintained metadata.

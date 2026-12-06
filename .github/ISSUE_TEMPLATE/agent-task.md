@@ -1,54 +1,25 @@
 ---
-name: Agent task
-about: Стандартизированная задача для автономного роя
-title: "[task] "
+name: Game task
+about: A concrete gameplay improvement or bug
+title: "[game] "
 assignees: ""
 ---
 
-## Цель
+## Player outcome
 
-Какой проверяемый результат должен появиться?
+What should the player be able to do, feel or understand after this change?
 
-## Контекст
+## Acceptance
 
-Почему задача нужна? Ссылки на код, документацию, ADR, связанные Issues и PR.
+- [ ] Observable result
+- [ ] Relevant test/build check
 
-## Критерии приёмки
+## Scope (optional)
 
-- [ ] Критерий 1
-- [ ] Критерий 2
+Files or gameplay areas likely involved. Keep this short.
 
-## Scope
+## Priority
 
-**Ожидаемые области/файлы:**
+P0 / P1 / P2 / P3
 
-- Заполнить до назначения задачи
-
-**Явно вне scope:**
-
-- Заполнить до назначения задачи
-
-## Зависимости
-
-- Blocks:
-- Blocked by:
-- Related:
-
-## Приоритет и оценка
-
-- Priority: P0 / P1 / P2 / P3
-- Estimate: 1 / 2 / 3 / 5 points
-
-## Предположения и риски
-
-Отделите подтверждённые факты от предположений. Укажите риск несовместимости, миграций, производительности и безопасности.
-
-## Требуемый результат
-
-- [ ] Анализ/план
-- [ ] Реализация
-- [ ] Независимое ревью
-- [ ] Верификация тестов/CI
-- [ ] Документация и handoff
-
-Не назначайте исполнителя вручную: Coordinator/Scheduler распределяет задачу согласно текущим квотам и capabilities.
+Create an Issue only when it helps coordinate real work. Small obvious fixes can go straight to implementation.

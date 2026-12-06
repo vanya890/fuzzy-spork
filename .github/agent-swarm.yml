@@ -5,80 +5,50 @@ project:
   product: space-shooter
 
 coordination:
-  task_source: github-issues
-  state_source: runtime-registry-and-verified-github-metadata
-  stable_branch: main
-  integration_branch: develop
-  task_branch_pattern: "agent/{agent_id}/issue-{issue_number}"
+  task_source: github-issues-when-useful
+  integration_branch: main
+  prefer_direct_commit_when_permitted: true
+  task_branch_pattern: "agent/{agent_id}/short-lived"
+  require_worktree: false
   max_active_tasks_per_agent: 1
 
-  leases:
-    heartbeat_interval_seconds: 180
-    lease_ttl_seconds: 900
-    stale_grace_seconds: 300
-    reclaim_requires_worktree_audit: true
-
 communication:
-  primary_channel: local-markdown
-  local_directory: .agent-comms
-  local_scope: shared-device-across-worktrees
-  message_storage: one-file-per-message
-  allow_shared_append_log: false
+  primary_channel: direct-agent-coordination
   routine_github_comments: false
-  github_comments: material-events-only
-  heartbeat_channel: runtime-registry
-  git_branch_chat_fallback: only-without-shared-local-storage
+  github_comments: actionable-events-only
 
 distribution:
-  strategy: equal_primary_role_quotas
-  roles:
-    - coordinator
-    - planner
-    - implementer
-    - reviewer
-    - verifier
-    - commenter
-    - integrator
-  remainder_strategy: rotate_by_longest_underallocation
-  max_quota_difference: 1
-  combine_roles_when_agents_below_role_count: true
-  preserve_author_reviewer_separation: true
-  allow_reviewer_to_integrate_when_pool_is_small: true
-  minimum_active_agents_for_merge: 2
-
-workload:
-  default_task_points: 1
-  assignment_strategy: skill_match_then_lowest_weighted_load
-  max_open_claims_per_agent: 1
-  rebalance_only_between_tasks: true
+  strategy: game-work-first
+  default_role: implementer
+  fixed_role_quotas: false
+  permanent_commenter_role: false
+  idle_agents_return_to_implementation: true
+  prioritize_non_overlapping_player_facing_slices: true
 
 pull_requests:
-  candidate_prs_enabled: true
-  batch_compatible_changes: true
-  batch_requires_shared_epic_or_dependency: true
-  initial_max_candidates_per_batch: 5
-  do_not_combine_unrelated_changes: true
-  require_review_of_final_combined_diff: true
-  close_superseded_candidates_with_final_pr_link: true
+  use_when_meaningful_or_required: true
+  target_branch: main
+  one_pr_per_coherent_change: true
+  candidate_prs_enabled: false
+  consolidation_prs_enabled: false
+  batch_unrelated_changes: false
+  require_independent_review: false
+  independent_spot_check_when_available: true
+  block_on_cosmetic_or_speculative_feedback: false
 
 merge:
-  mode: gated_autonomous
+  mode: prompt-integration
   enabled: false
-  target_branch: develop
-  require_independent_review: true
-  minimum_independent_reviews: 1
-  require_all_required_checks_success: true
-  require_no_unresolved_blocking_threads: true
-  require_up_to_date_base: true
+  target_branch: main
+  require_relevant_required_checks_success: true
+  require_no_confirmed_serious_blocker: true
+  merge_ready_changes_immediately: true
   forbid_force_push: true
-  promotion_to_main_requires_release_gate: true
 
-observability:
-  require_stable_agent_id: true
-  require_runtime_session_id: true
-  require_heartbeat: true
-  require_task_checkpoint: true
-  persist_command_and_ci_results: true
+product:
+  mandatory_target: web
+  build_in_github_actions: true
+  optimize_for_player_experience: true
+  prioritize_playable_improvements: true
 
-# Это начальные параметры целевой политики, а не исполняемый планировщик.
-# Изменение значений само по себе не включает оркестрацию или автослияние.
+# Declarative guidance only. This file does not implement an agent scheduler or merge bot.

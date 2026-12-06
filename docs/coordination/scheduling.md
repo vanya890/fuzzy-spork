@@ -1,62 +1,28 @@
-# Распределение работы: game-first
+# Scheduling: maximize playable progress
 
-## 1. Главная метрика
+## Priority
 
-Главная метрика роя — прирост работающего игрового продукта: новые игровые возможности, исправленные дефекты, зелёная Web-сборка и опубликованный GitHub Pages preview. Число комментариев, ревью, Issues, веток, документов и формально занятых ролей не является метрикой успеха.
+1. P0: a working browser game and reliable GitHub Pages deployment.
+2. P1: core gameplay, controls, combat, feedback, progression, restart and replayability.
+3. P2: fun, balance, performance, accessibility, responsive layout, visual/audio polish.
+4. P3: tools that directly shorten the build/test/ship loop.
+5. P4: agent infrastructure and process documentation.
 
-## 2. Приоритет очереди
+Never displace available P0/P1 game work with P3/P4 process work unless that process change directly unblocks the game.
 
-Выбирай следующую задачу в таком порядке:
+## Assign work
 
-1. P0: запуск и публикация минимальной игры на GitHub Pages через GitHub Actions.
-2. P1: игровой цикл и механики, без которых игра не является playable.
-3. P2: дефекты, производительность, управление, доступность и полировка.
-4. P3: инструменты, напрямую ускоряющие разработку/проверку/публикацию игры.
-5. P4: оркестрация, метрики роя, dashboards и документация процесса.
+- Default every free agent to implementation.
+- Choose tasks by player impact, skill fit and non-overlapping file ownership.
+- Prefer small end-to-end slices over broad frameworks or speculative architecture.
+- Create an Issue only when it helps coordinate parallel work or preserve a substantial task/blocker. An Issue is not a prerequisite for starting.
+- If a task is blocked, switch to another useful game task instead of waiting.
+- Agree on shared interfaces once; do not build a coordination system around ordinary code ownership.
 
-Задача более низкого приоритета не вытесняет доступную задачу более высокого приоритета. Не начинай инфраструктурный проект, если он не разблокирует конкретную игровую задачу.
+## Parallelism
 
-## 3. Назначение агентов
+Split work into independent player-facing slices such as player movement, enemy behaviour, weapons, waves, HUD, audio/feedback, menus, balancing and Web delivery. Keep one clear owner per contested file/interface. Integrate completed slices continuously.
 
-- По умолчанию каждый свободный агент получает задачу Implementer.
-- Подбирай задачу по навыкам, затем по отсутствию файловых конфликтов и текущей нагрузке.
-- Не распределяй агентов поровну между ролями.
-- Не назначай отдельную роль Commenter. Содержательные комментарии — часть работы автора, координатора или ревьюера.
-- Координатор и интегратор совмещают обязанности с реализацией, когда нет срочной координации или готового PR.
-- Ревьюер выполняет независимую проверку только готового diff; после завершения очереди возвращается к реализации.
-- При 10 активных агентах используй ориентир: 7 implementers, 1 game lead, 1 reviewer/verifier, 1 integrator. Перераспределяй динамически по фактической очереди.
+## Measure progress
 
-## 4. Как начинать задачу
-
-1. Проверь актуальные main/develop, Issues, PR и изменения в затрагиваемых файлах.
-2. Выбери одну небольшую игровую возможность с проверяемым результатом.
-3. Если Issue отсутствует, создай короткий Issue с целью и критериями приёмки. Не жди отдельного аналитического этапа.
-4. Зафиксируй только необходимые границы файлов и интерфейсов с другими исполнителями.
-5. Начни реализацию в том же рабочем цикле. Планирование не должно занимать больше времени, чем необходимо для безопасного старта.
-6. При отсутствии исполняемого координатора не изображай его работу: используй фактически доступные GitHub и Git механизмы, а затем продолжай кодить.
-
-## 5. Параллельная работа
-
-Разделяй игру на вертикальные срезы с непересекающимися областями, например:
-
-- игрок, ввод и движение;
-- враги, астероиды и волны;
-- стрельба, урон и столкновения;
-- HUD, счёт, меню и рестарт;
-- Web build, GitHub Pages и smoke tests.
-
-До параллельной реализации согласуй только общие контракты и владельцев конфликтующих файлов. Не создавай дополнительные уровни планирования, если короткого сообщения достаточно. При блокировке одного среза агент переключается на другую готовую задачу.
-
-## 6. Ограничение бюрократии
-
-- Не более одного активного Issue на одну конкретную игровую возможность.
-- Не создавать отдельные Issues для внутренних шагов, если они могут быть чек-листом внутри текущей задачи.
-- Не публиковать рутинные комментарии и одинаковые статусы в GitHub.
-- Не делать review-of-review, comment-on-comment и цепочки подтверждений.
-- Не создавать PR ради документации процесса, если это не разблокирует выпуск игры.
-- Не требовать формального claim/lease API, если такого исполняемого инструмента ещё нет. Ручная фиксация владельца и scope достаточна.
-- У агента всегда должен быть следующий конкретный шаг: реализовать, проверить, исправить или интегрировать. «Продолжить обсуждение» не является шагом.
-
-## 7. Защита от ложной активности
-
-Runtime heartbeat и аудит worktree остаются полезными для предотвращения потери работы. Но их отсутствие не должно останавливать независимую работу над игрой: зафиксируй ограничение и продолжай в безопасной отдельной ветке. Не объявляй неизвестную runtime-сессию завершённой и не удаляй её файлы.
+Count working gameplay improvements, fixed player-visible defects, successful builds and deployed previews. Do not count agents started, branches, worktrees, Issues, PR comments, reviews, documents or planning sessions as progress.
