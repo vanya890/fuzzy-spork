@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   listMessages,
+  readMessage,
   resolveCommsDirectory,
   sendMessage,
 } from "../../scripts/coordination/local-comms.mjs";
@@ -145,6 +146,12 @@ test("CLI send and list --json work with an explicit local directory", async (t)
   const messages = JSON.parse(listed.stdout);
   assert.equal(messages.length, 1);
   assert.match(messages[0].content, /CLI smoke test message from body file/);
+
+  const read = spawnSync(process.execPath, [
+    SCRIPT, "read", "--thread", "smoke-test", "--name", messages[0].filename,
+  ], { encoding: "utf8", env });
+  assert.equal(read.status, 0, read.stderr);
+  assert.match(read.stdout, /CLI smoke test message from body file/);
 });
 
 test("CLI rejects unknown commands and path traversal", async (t) => {
@@ -156,4 +163,73 @@ test("CLI rejects unknown commands and path traversal", async (t) => {
   ], { encoding: "utf8", env });
   assert.equal(invalid.status, 2);
   assert.match(invalid.stderr, /thread must be/);
+});
+
+test("read retrieves one message by filename and validates its metadata", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const sent = await sendMessage({
+    thread: "issue-24",
+    from: "agent-reader",
+    to: "all",
+    kind: "question",
+    issue: 24,
+    body: "Read this message.\nKeep the second line.",
+  }, { commsDir, now: new Date("2026-12-06T10:54:00.000Z") });
+
+  const message = await readMessage("issue-24", sent.filename, { commsDir });
+  assert.equal(message.filename, sent.filename);
+  assert.deepEqual(message.metadata, {
+    thread: "issue-24",
+    from: "agent-reader",
+    to: "all",
+    issue: 24,
+    kind: "question",
+    created_at: "2026-12-06T10:54:00.000Z",
+  });
+  assert.equal(message.body, "Read this message.\nKeep the second line.");
+});
+
+test("read rejects malformed and duplicate frontmatter", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const sent = await sendMessage({
+    thread: "issue-invalid",
+    from: "agent-reader",
+    to: "all",
+    kind: "question",
+    issue: null,
+    body: "Body",
+  }, { commsDir });
+  await writeFile(sent.path, "---\nthread: issue-invalid\nthread: overwritten\n---\nBody\n");
+  await assert.rejects(
+    readMessage("issue-invalid", sent.filename, { commsDir }),
+    /duplicate YAML frontmatter key/,
+  );
+});
+
+test("read rejects a symlink message file", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const sent = await sendMessage({
+    thread: "issue-symlink",
+    from: "agent-reader",
+    to: "all",
+    kind: "question",
+    issue: null,
+    body: "Original",
+  }, { commsDir });
+  const outside = join(commsDir, "outside.md");
+  await writeFile(outside, "---\nthread: issue-symlink\n---\nOutside\n");
+  await rm(sent.path);
+  try {
+    await symlink(outside, sent.path, "file");
+  } catch (error) {
+    if (["EPERM", "EACCES", "ENOSYS"].includes(error.code)) {
+      t.skip("file symlinks are unavailable: " + error.code);
+      return;
+    }
+    throw error;
+  }
+  await assert.rejects(
+    readMessage("issue-symlink", sent.filename, { commsDir }),
+    /regular file, not a symlink/,
+  );
 });
