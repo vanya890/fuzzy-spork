@@ -106,7 +106,7 @@ test("requires one consistent per-agent task limit", () => {
   assert.match(result.errors.join("\n"), /max_open_claims_per_agent must equal/);
 });
 
-test("defines the same validation gates in push and pull request CI", async () => {
+test("emits stable required checks on every PR and path-filters push validation", async () => {
   const workflowSource = await readFile(new URL("../.github/workflows/agent-swarm-config.yml", import.meta.url), "utf8");
   const workflow = parse(workflowSource);
   const requiredPaths = [
@@ -120,10 +120,10 @@ test("defines the same validation gates in push and pull request CI", async () =
   assert.deepEqual(workflow.jobs.validate.strategy.matrix["node-version"], [22, 24]);
   assert.equal(workflow.jobs.validate.steps[0].with["persist-credentials"], false);
   assert.ok(workflow.on.push.paths);
-  assert.ok(workflow.on.pull_request.paths);
+  assert.equal(workflow.on.pull_request, null);
+  assert.equal(workflow.jobs.validate.name, "Node.js ${{ matrix.node-version }}");
   for (const path of requiredPaths) {
     assert.ok(workflow.on.push.paths.includes(path), `push trigger is missing ${path}`);
-    assert.ok(workflow.on.pull_request.paths.includes(path), `pull_request trigger is missing ${path}`);
   }
 
   const commands = workflow.jobs.validate.steps.map((step) => step.run).filter(Boolean);
