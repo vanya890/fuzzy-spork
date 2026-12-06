@@ -22,3 +22,7 @@ Exit codes:
 The script uses argument arrays and never invokes a shell. Bare worktrees are identified but not passed to `git status`. A non-bare record without `HEAD` is an inspection error. Empty worktree inventory is rejected rather than reported as a successful audit. Human-readable output includes `bare`, `locked` and `prunable` flags.
 
 Unavailable paths and per-worktree status failures are reported explicitly. They are not proof that the corresponding task is safe to reclaim. A coordinator must still inspect the runtime session, branch, uncommitted changes, and latest checkpoint before any handoff.
+
+## CI
+
+`.github/workflows/project-ci.yml` runs on every pull request and on pushes to `main`/`develop`. It publishes the required `Node.js 22` and `Node.js 24` check contexts. Each job runs Node.js test suites and Python test suites when present, plus a compile check for the worktree auditor, using Python 3.13.
