@@ -160,6 +160,13 @@ test("preserves role combining when fewer agents than roles are active", () => {
   assert.equal(result.valid, false);
 });
 
+test("allows disabling reviewer/integrator pairing", () => {
+  const result = validateMutation((config) => {
+    config.distribution.allow_reviewer_to_integrate_when_pool_is_small = false;
+  });
+  assert.equal(result.valid, true, result.errors?.join("\n"));
+});
+
 test("only allows role rebalancing between tasks", () => {
   const result = validateMutation((config) => {
     config.workload.rebalance_only_between_tasks = false;
