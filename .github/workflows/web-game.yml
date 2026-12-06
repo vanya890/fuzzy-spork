@@ -137,7 +137,9 @@ jobs:
             exit 1
           fi
 
-          origin="$(printf '%s' "$PAGE_URL" | sed -E 's#^(https?://[^/]+).*#\\1#')"
+          origin="$(printf '%s' "$PAGE_URL" | cut -d/ -f1-3)"
+          asset_dir="$(mktemp -d)"
+          trap 'rm -rf "$asset_dir"' EXIT
           resolve_asset_url() {
             case "$1" in
               http://*|https://*) printf '%s' "$1" ;;
@@ -148,14 +150,17 @@ jobs:
 
           for attempt in $(seq 1 12); do
             if html="$(curl --fail --silent --show-error --location --max-time 5 "$PAGE_URL" 2>/dev/null)"; then
-              js_path="$(printf '%s' "$html" | grep -oE 'src="[^"]+\\.js"' | head -n 1 | cut -d'"' -f2 || true)"
-              css_path="$(printf '%s' "$html" | grep -oE 'href="[^"]+\\.css"' | head -n 1 | cut -d'"' -f2 || true)"
+              js_path="$(printf '%s' "$html" | grep -oE 'src="[^"]+[.]js"' | head -n 1 | cut -d'"' -f2 || true)"
+              css_path="$(printf '%s' "$html" | grep -oE 'href="[^"]+[.]css"' | head -n 1 | cut -d'"' -f2 || true)"
 
-              if [ -n "$js_path" ] && [ -n "$css_path" ] && printf '%s' "$html" | grep -q '<title>STARFALL'; then
-                curl --fail --silent --show-error --location --max-time 10 "$(resolve_asset_url "$js_path")" -o /dev/null
-                curl --fail --silent --show-error --location --max-time 10 "$(resolve_asset_url "$css_path")" -o /dev/null
-                echo "Published game HTML, JavaScript and CSS are reachable."
-                exit 0
+              if [ -n "$js_path" ] && [ -n "$css_path" ] && printf '%s' "$html" | grep -Fq '<title>Fuzzy Spork: Starfall</title>'; then
+                js_url="$(resolve_asset_url "$js_path")"
+                css_url="$(resolve_asset_url "$css_path")"
+                if curl --fail --silent --show-error --location --max-time 10 "$js_url" -o "$asset_dir/app.js" && [ -s "$asset_dir/app.js" ] &&
+                  curl --fail --silent --show-error --location --max-time 10 "$css_url" -o "$asset_dir/app.css" && [ -s "$asset_dir/app.css" ]; then
+                  echo "Published game HTML, JavaScript and CSS are reachable."
+                  exit 0
+                fi
               fi
             fi
 
