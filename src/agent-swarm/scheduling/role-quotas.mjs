@@ -88,8 +88,8 @@ export function calculateRoleQuotas({
     .slice(0, remainder);
 
   const selected = new Set(selectedRoles);
-  const quotas = {};
-  const nextFairnessDebt = {};
+  const quotaEntries = [];
+  const debtEntries = [];
 
   for (const role of roles) {
     const debt = accruedDebt.get(role) - (selected.has(role) ? roleCount : 0);
@@ -97,15 +97,15 @@ export function calculateRoleQuotas({
       throw new RangeError(`fairness debt overflow for role ${role}`);
     }
 
-    quotas[role] = baseQuota + (selected.has(role) ? 1 : 0);
-    nextFairnessDebt[role] = debt;
+    quotaEntries.push([role, baseQuota + (selected.has(role) ? 1 : 0)]);
+    debtEntries.push([role, debt]);
   }
 
   return {
     baseQuota,
     remainder,
-    quotas,
-    fairnessDebt: nextFairnessDebt,
+    quotas: Object.fromEntries(quotaEntries),
+    fairnessDebt: Object.fromEntries(debtEntries),
     fairnessRoleOrder: [...roles],
     nextTieBreakStart: activeAgentCount === 0
       ? tieBreakStart

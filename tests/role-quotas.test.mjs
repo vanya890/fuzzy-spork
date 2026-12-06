@@ -99,6 +99,16 @@ test("fewer agents than roles marks secondary role composition as required", () 
   assert.equal(Object.values(result.quotas).filter((quota) => quota === 1).length, 2);
 });
 
+test("prototype-like role names remain ordinary enumerable quota keys", () => {
+  const specialRoles = ["__proto__", "reviewer"];
+  const result = calculateRoleQuotas({ activeAgentCount: 3, roles: specialRoles });
+
+  assert.deepEqual(Object.keys(result.quotas), specialRoles);
+  assert.equal(Object.hasOwn(result.quotas, "__proto__"), true);
+  assert.equal(Object.values(result.quotas).reduce((sum, quota) => sum + quota, 0), 3);
+  assert.deepEqual(Object.keys(result.fairnessDebt), specialRoles);
+});
+
 test("identical inputs are deterministic and missing debt starts at zero", () => {
   const input = { activeAgentCount: 10, roles, tieBreakStart: 4 };
   assert.deepEqual(calculateRoleQuotas(input), calculateRoleQuotas(input));
