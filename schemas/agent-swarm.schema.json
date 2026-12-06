@@ -107,7 +107,7 @@
         "preserve_author_reviewer_separation": { "const": true },
         "allow_reviewer_to_integrate_when_pool_is_small": {
           "type": "boolean",
-          "description": "False disables this pairing. True permits reviewer and integrator to coincide only in a small pool; the author must remain distinct from the reviewer, and the final combined diff still requires an independent review."
+          "description": "False disables reviewer/integrator pairing. True permits reviewer and integrator to coincide only in a small pool; the author must remain distinct from the reviewer, and the final combined diff still requires an independent review."
         },
         "minimum_active_agents_for_merge": { "type": "integer", "minimum": 2 }
       }
