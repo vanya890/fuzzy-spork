@@ -1,6 +1,6 @@
 # Read-only Git worktree audit
 
-The audit script reports the current local worktree inventory, detects multiple task worktrees whose branch names end in the `issue-N` suffix, and checks whether each accessible non-bare worktree is clean or dirty. It never mutates branches, worktrees, or repository state.
+The audit script reports the current local worktree inventory, detects multiple task worktrees whose branch names follow the `agent/{agent_id}/issue-N` task-branch convention, and checks whether each accessible non-bare worktree is clean or dirty. It never mutates branches, worktrees, or repository state.
 
 ## Run
 
