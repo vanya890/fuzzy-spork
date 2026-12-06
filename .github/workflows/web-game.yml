@@ -7,11 +7,14 @@ on:
       - "index.html"
       - "src/**"
       - "tests/game-*.test.mjs"
+      - "tests/pages-deploy-smoke.test.mjs"
       - "scripts/smoke-web-build.mjs"
+      - "scripts/smoke-pages-deploy.mjs"
       - "vite.config.js"
       - "package.json"
       - "package-lock.json"
       - "docs/game-preview.md"
+      - "docs/coordination/pages-deploy-smoke.md"
       - "docs/decisions/0003-web-first-game-stack.md"
   push:
     branches:
@@ -21,11 +24,14 @@ on:
       - "index.html"
       - "src/**"
       - "tests/game-*.test.mjs"
+      - "tests/pages-deploy-smoke.test.mjs"
       - "scripts/smoke-web-build.mjs"
+      - "scripts/smoke-pages-deploy.mjs"
       - "vite.config.js"
       - "package.json"
       - "package-lock.json"
       - "docs/game-preview.md"
+      - "docs/coordination/pages-deploy-smoke.md"
       - "docs/decisions/0003-web-first-game-stack.md"
   workflow_dispatch:
 
@@ -126,42 +132,15 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Check published HTML and assets
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Verify published page and assets
+        run: node scripts/smoke-pages-deploy.mjs
         env:
-          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
-        run: |
-          set -euo pipefail
-
-          if [ -z "$PAGE_URL" ]; then
-            echo "GitHub Pages deployment did not return a URL." >&2
-            exit 1
-          fi
-
-          origin="$(printf '%s' "$PAGE_URL" | sed -E 's#^(https?://[^/]+).*#\\1#')"
-          resolve_asset_url() {
-            case "$1" in
-              http://*|https://*) printf '%s' "$1" ;;
-              /*) printf '%s%s' "$origin" "$1" ;;
-              *) printf '%s/%s' "${PAGE_URL%/}" "$1" ;;
-            esac
-          }
-
-          for attempt in $(seq 1 12); do
-            if html="$(curl --fail --silent --show-error --location --max-time 5 "$PAGE_URL" 2>/dev/null)"; then
-              js_path="$(printf '%s' "$html" | grep -oE 'src="[^"]+\\.js"' | head -n 1 | cut -d'"' -f2 || true)"
-              css_path="$(printf '%s' "$html" | grep -oE 'href="[^"]+\\.css"' | head -n 1 | cut -d'"' -f2 || true)"
-
-              if [ -n "$js_path" ] && [ -n "$css_path" ] && printf '%s' "$html" | grep -q '<title>STARFALL'; then
-                curl --fail --silent --show-error --location --max-time 10 "$(resolve_asset_url "$js_path")" -o /dev/null
-                curl --fail --silent --show-error --location --max-time 10 "$(resolve_asset_url "$css_path")" -o /dev/null
-                echo "Published game HTML, JavaScript and CSS are reachable."
-                exit 0
-              fi
-            fi
-
-            echo "Pages not ready (attempt $attempt/12); retrying..."
-            sleep 5
-          done
-
-          echo "Published Pages site did not become ready within the bounded retry window." >&2
-          exit 1
+          PAGES_URL: ${{ needs.deploy.outputs.page_url }}
