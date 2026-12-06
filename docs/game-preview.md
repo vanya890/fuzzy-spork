@@ -34,4 +34,14 @@ https://vanya890.github.io/fuzzy-spork/
 
 ## Prototype boundaries
 
-This is the first playable vertical slice, not the full game. It currently includes keyboard and touch movement, shooting, a single enemy archetype, score, a browser-local best score, escalating waves, three hull points, restart and synthesized sound effects. The best score stays on this browser/device; there is no cloud sync, multiplayer, or final art assets.
+This is the first playable vertical slice, not the full game. It currently includes keyboard and touch movement, shooting, three enemy archetypes (scout, raider, tank) with distinct movement and durability, score, a browser-local best score, escalating waves, three hull points, restart and synthesized sound effects. The best score stays on this browser/device; there is no cloud sync, multiplayer, or final art assets.
+
+## Enemy archetypes
+
+| Archetype | HP | Speed | Movement | Visual | Score |
+|---|---:|---:|---|---|---:|
+| Scout | 1 | Fast (1.5x) | Zigzag weave | Orange-tinted | 75 |
+| Raider | 1 | Standard (1x) | Lateral drift | Default | 100 |
+| Tank | 3 | Slow (0.6x) | Straight down | Green-tinted, larger | 300 |
+
+Tanks only appear starting at wave 3. Early waves (1-2) feature scouts and raiders only.
