@@ -1,0 +1,42 @@
+name: Validate agent task issues
+
+on:
+  pull_request:
+    paths:
+      - ".github/ISSUE_TEMPLATE/agent-task.md"
+      - ".github/workflows/validate-issue.yml"
+      - "scripts/validate-issue.mjs"
+      - "tests/issue-validator/**"
+      - "docs/coordination/issue-validation.md"
+  push:
+    branches: [main]
+    paths:
+      - ".github/ISSUE_TEMPLATE/agent-task.md"
+      - ".github/workflows/validate-issue.yml"
+      - "scripts/validate-issue.mjs"
+      - "tests/issue-validator/**"
+      - "docs/coordination/issue-validation.md"
+  issues:
+    types: [opened, edited, reopened]
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  validate:
+    if: github.event_name != 'issues' || startsWith(github.event.issue.title, '[task]')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run unit tests
+        if: github.event_name != 'issues'
+        run: node --test tests/issue-validator/*.test.mjs
+      - name: Validate submitted issue
+        if: github.event_name == 'issues' && startsWith(github.event.issue.title, '[task]')
+        run: node scripts/validate-issue.mjs --event-file "$GITHUB_EVENT_PATH"

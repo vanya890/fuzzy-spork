@@ -55,6 +55,7 @@ GitHub Issues — единый источник задач и их статус�
 | [Балансировка](docs/coordination/scheduling.md) | Расчёт квот, ротация и назначение задач |
 | [Жизненный цикл задач](docs/coordination/task-lifecycle.md) | Claim, lease, heartbeat, статусы и handoff |
 | [Соглашения GitHub](docs/coordination/github-conventions.md) | Labels, события, комментарии и связь Issues/PR |
+| [Проверка задач](docs/coordination/issue-validation.md) | Локальная и CI-проверка заполнения Issue перед назначением |
 | [Сборка PR](docs/coordination/pr-integration.md) | Группировка изменений, ревью, интеграция и merge gates |
 | [Архитектурное решение ADR-0001](docs/decisions/0001-agent-swarm-development.md) | Почему выбрана эта модель |
 | [Дорожная карта](docs/roadmap.md) | Что нужно реализовать для реальной автономности |
