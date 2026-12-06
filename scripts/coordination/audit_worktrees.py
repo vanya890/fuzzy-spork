@@ -13,7 +13,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable
 
-ISSUE_BRANCH_RE = re.compile(r"(?:^|/)issue-(\d+)$")
+ISSUE_BRANCH_RE = re.compile(r"^agent/[^/]+/issue-(\d+)$")
 
 
 @dataclass(frozen=True)
