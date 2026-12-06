@@ -36,7 +36,7 @@ Persist `fairnessDebt`, `fairnessRoleOrder` and `nextTieBreakStart` atomically w
 
 ## Fewer agents than roles
 
-When `activeAgentCount < roles.length`, the result still allocates primary seats and sets `requiresRoleCombination`. The caller must apply a separately specified role-combination matrix from [roles.md](roles.md). This module intentionally does not invent secondary role assignments or treat an unfilled role as an available agent.
+When `0 < activeAgentCount < roles.length`, the result still allocates primary seats and sets `requiresRoleCombination`. The caller must apply a separately specified role-combination matrix from [roles.md](roles.md). With zero active agents, no roles need to be combined and the flag is false. This module intentionally does not invent secondary role assignments or treat an unfilled role as an available agent.
 
 ## Validation
 
