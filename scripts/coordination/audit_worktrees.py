@@ -63,7 +63,7 @@ def parse_worktrees(
 
         branch_ref = values.get("branch")
         branch = str(branch_ref).removeprefix("refs/heads/") if branch_ref else None
-        match = ISSUE_BRANCH_RE.search(branch or "")
+        match = ISSUE_BRANCH_RE.fullmatch(branch or "")
         issue_number = int(match.group(1)) if match else None
         records.append(
             Worktree(
@@ -113,9 +113,14 @@ def audit_repository(repo: str) -> dict[str, object]:
         text=True,
         encoding="utf-8",
     )
-    worktrees = parse_worktrees(result.stdout)
-    inspected: list[Worktree] = []
+    if not result.stdout.strip():
+        raise ValueError("git worktree list returned an empty worktree inventory")
 
+    worktrees = parse_worktrees(result.stdout)
+    if not worktrees:
+        raise ValueError("git worktree list returned an empty worktree inventory")
+
+    inspected: list[Worktree] = []
     for worktree in worktrees:
         if not worktree.available:
             inspected.append(
@@ -124,6 +129,11 @@ def audit_repository(repo: str) -> dict[str, object]:
             continue
         if worktree.bare:
             inspected.append(worktree)
+            continue
+        if not worktree.head:
+            inspected.append(
+                replace(worktree, inspection_error="worktree record is missing HEAD")
+            )
             continue
 
         try:
@@ -188,9 +198,19 @@ def main(argv: list[str] | None = None) -> int:
                 else "clean" if item["dirty"] is False
                 else "unknown"
             )
+            flags = [
+                name
+                for name, enabled in (
+                    ("bare", item["bare"]),
+                    ("locked", item["locked"]),
+                    ("prunable", item["prunable"]),
+                )
+                if enabled
+            ]
+            flag_text = ",".join(flags) if flags else "none"
             print(
                 f"{item['path']} | {state} | HEAD={item['head'] or 'unknown'} "
-                f"| {availability} | {cleanliness}"
+                f"| {availability} | {cleanliness} | flags={flag_text}"
             )
         for conflict in report["conflicts"]:
             owners = ", ".join(
