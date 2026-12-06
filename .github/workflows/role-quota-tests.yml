@@ -8,7 +8,8 @@ on:
       - ".github/workflows/role-quota-tests.yml"
   push:
     branches:
-      - main
+      - "main"
+      - "agent/**"
     paths:
       - "src/agent-swarm/scheduling/**"
       - "tests/role-quotas.test.mjs"
