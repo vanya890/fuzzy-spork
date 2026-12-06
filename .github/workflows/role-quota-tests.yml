@@ -5,6 +5,7 @@ on:
     paths:
       - "src/agent-swarm/scheduling/**"
       - "tests/role-quotas.test.mjs"
+      - "docs/coordination/role-quota-calculator.md"
       - ".github/workflows/role-quota-tests.yml"
   push:
     branches:
@@ -13,6 +14,7 @@ on:
     paths:
       - "src/agent-swarm/scheduling/**"
       - "tests/role-quotas.test.mjs"
+      - "docs/coordination/role-quota-calculator.md"
       - ".github/workflows/role-quota-tests.yml"
 
 permissions:
