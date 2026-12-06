@@ -1,0 +1,303 @@
+import Phaser from "phaser";
+import {
+  clamp,
+  circlesOverlap,
+  waveForScore,
+  enemySpeedForWave,
+  spawnIntervalForWave
+} from "./rules.js";
+import { createAudioBus } from "./audio.mjs";
+
+const WIDTH = 960;
+const HEIGHT = 640;
+
+export class SpaceShooterScene extends Phaser.Scene {
+  constructor() {
+    super("SpaceShooter");
+    this.state = "menu";
+    this.bullets = [];
+    this.enemies = [];
+    this.stars = [];
+    this.score = 0;
+    this.lives = 3;
+    this.wave = 1;
+    this.lastShotAt = 0;
+    this.lastSpawnAt = 0;
+    this.invulnerableUntil = 0;
+    this.audio = createAudioBus();
+  }
+
+  create() {
+    this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x050914).setOrigin(0);
+    this.createStars();
+
+    this.player = this.add
+      .triangle(480, 548, 0, -25, 19, 20, -19, 20, 0x69e4ff)
+      .setStrokeStyle(2, 0xe7fbff)
+      .setDepth(10);
+    this.playerRadius = 15;
+
+    this.scoreText = this.add.text(24, 20, "SCORE 000000", {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "18px",
+      color: "#e7faff",
+      fontStyle: "bold"
+    }).setDepth(20);
+
+    this.waveText = this.add.text(WIDTH / 2, 22, "WAVE 01", {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "15px",
+      color: "#7ddff5",
+      fontStyle: "bold"
+    }).setOrigin(0.5, 0).setDepth(20);
+
+    this.livesText = this.add.text(WIDTH - 24, 20, "HULL  ♥ ♥ ♥", {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "16px",
+      color: "#ff9cbd",
+      fontStyle: "bold"
+    }).setOrigin(1, 0).setDepth(20);
+    this.soundText = this.add.text(WIDTH - 24, 46, "SOUND ON · M", {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "11px",
+      color: "#8ba6b7"
+    }).setOrigin(1, 0).setDepth(20);
+
+    this.cursors = this.input.keyboard.createCursorKeys();
+    this.keys = this.input.keyboard.addKeys("W,A,S,D,SPACE,M");
+    this.input.once("pointerdown", () => {
+      void this.audio.unlock();
+    });
+    this.input.keyboard.once("keydown", () => {
+      void this.audio.unlock();
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      void this.audio.dispose();
+    });
+
+    this.input.keyboard.on("keydown-SPACE", () => {
+      if (this.state !== "playing") this.startGame();
+    });
+    this.input.on("pointerdown", () => {
+      if (this.state !== "playing") this.startGame();
+    });
+
+    this.showOverlay(
+      "STARFALL",
+      "A quiet sector. A very loud problem.",
+      "MOVE  WASD / ARROWS     FIRE  SPACE",
+      "PRESS SPACE OR CLICK TO START"
+    );
+  }
+
+  createStars() {
+    for (let index = 0; index < 85; index += 1) {
+      const star = this.add.circle(
+        Phaser.Math.Between(4, WIDTH - 4),
+        Phaser.Math.Between(4, HEIGHT - 4),
+        Phaser.Math.FloatBetween(0.7, 1.8),
+        0x9ac9e8,
+        Phaser.Math.FloatBetween(0.25, 0.8)
+      );
+      star.speed = Phaser.Math.FloatBetween(12, 42);
+      this.stars.push(star);
+    }
+  }
+
+  showOverlay(title, subtitle, controls, action) {
+    this.overlay?.destroy();
+    const shade = this.add.rectangle(WIDTH / 2, HEIGHT / 2, WIDTH, HEIGHT, 0x030713, 0.78);
+    const titleText = this.add.text(WIDTH / 2, 238, title, {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "58px",
+      fontStyle: "bold",
+      color: "#e9fbff",
+      stroke: "#2b9cb8",
+      strokeThickness: 2
+    }).setOrigin(0.5);
+    const subtitleText = this.add.text(WIDTH / 2, 310, subtitle, {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "18px",
+      color: "#a9c5d5"
+    }).setOrigin(0.5);
+    const controlsText = this.add.text(WIDTH / 2, 372, controls, {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "14px",
+      color: "#6edff4",
+      fontStyle: "bold"
+    }).setOrigin(0.5);
+    const actionText = this.add.text(WIDTH / 2, 446, action, {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "15px",
+      color: "#ffffff",
+      fontStyle: "bold"
+    }).setOrigin(0.5);
+    this.overlay = this.add.container(0, 0, [
+      shade,
+      titleText,
+      subtitleText,
+      controlsText,
+      actionText
+    ]).setDepth(100);
+  }
+
+  startGame() {
+    if (this.state === "playing") return;
+    this.overlay?.destroy();
+    this.overlay = null;
+    this.clearEntities();
+    this.state = "playing";
+    this.score = 0;
+    this.lives = 3;
+    this.wave = 1;
+    this.lastShotAt = 0;
+    this.lastSpawnAt = this.time.now;
+    this.invulnerableUntil = 0;
+    this.player.setPosition(WIDTH / 2, HEIGHT - 92).setVisible(true).setAlpha(1);
+    this.updateHud();
+  }
+
+  clearEntities() {
+    for (const entity of [...this.bullets, ...this.enemies]) entity.destroy();
+    this.bullets = [];
+    this.enemies = [];
+  }
+
+  update(time, delta) {
+    const seconds = Math.min(delta, 50) / 1000;
+    for (const star of this.stars) {
+      star.y += star.speed * seconds;
+      if (star.y > HEIGHT + 3) {
+        star.y = -3;
+        star.x = Phaser.Math.Between(4, WIDTH - 4);
+      }
+    }
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.M)) {
+      this.audio.setMuted(!this.audio.isMuted());
+      this.soundText.setText(this.audio.isMuted() ? "SOUND OFF · M" : "SOUND ON · M");
+    }
+
+    if (this.state !== "playing") return;
+
+    let moveX = 0;
+    let moveY = 0;
+    if (this.cursors.left.isDown || this.keys.A.isDown) moveX -= 1;
+    if (this.cursors.right.isDown || this.keys.D.isDown) moveX += 1;
+    if (this.cursors.up.isDown || this.keys.W.isDown) moveY -= 1;
+    if (this.cursors.down.isDown || this.keys.S.isDown) moveY += 1;
+
+    const length = Math.hypot(moveX, moveY) || 1;
+    this.player.x = clamp(this.player.x + (moveX / length) * 330 * seconds, 24, WIDTH - 24);
+    this.player.y = clamp(this.player.y + (moveY / length) * 280 * seconds, 90, HEIGHT - 30);
+
+    if (this.keys.SPACE.isDown && time - this.lastShotAt >= 210) {
+      this.fireBullet(time);
+    }
+
+    if (time - this.lastSpawnAt >= spawnIntervalForWave(this.wave)) {
+      this.spawnEnemy();
+      this.lastSpawnAt = time;
+    }
+
+    this.updateBullets(seconds);
+    this.updateEnemies(seconds, time);
+  }
+
+  fireBullet(time) {
+    const bullet = this.add.rectangle(this.player.x, this.player.y - 23, 4, 15, 0x9cf6ff);
+    bullet.radius = 4;
+    bullet.setDepth(8);
+    this.bullets.push(bullet);
+    this.lastShotAt = time;
+    this.audio.laser();
+  }
+
+  spawnEnemy() {
+    const x = Phaser.Math.Between(28, WIDTH - 28);
+    const enemy = this.add
+      .triangle(x, -25, 0, -18, 17, 15, -17, 15, 0xff6384)
+      .setStrokeStyle(2, 0xffc0d0)
+      .setDepth(6);
+    enemy.radius = 14;
+    enemy.speed = enemySpeedForWave(this.wave) * Phaser.Math.FloatBetween(0.82, 1.18);
+    enemy.drift = Phaser.Math.FloatBetween(-42, 42);
+    this.enemies.push(enemy);
+  }
+
+  updateBullets(seconds) {
+    for (let index = this.bullets.length - 1; index >= 0; index -= 1) {
+      const bullet = this.bullets[index];
+      bullet.y -= 560 * seconds;
+
+      let hit = false;
+      for (let enemyIndex = this.enemies.length - 1; enemyIndex >= 0; enemyIndex -= 1) {
+        const enemy = this.enemies[enemyIndex];
+        if (!circlesOverlap(bullet.x, bullet.y, bullet.radius, enemy.x, enemy.y, enemy.radius)) {
+          continue;
+        }
+
+        enemy.destroy();
+        this.enemies.splice(enemyIndex, 1);
+        this.audio.explosion();
+        this.score += 100;
+        this.wave = waveForScore(this.score);
+        this.updateHud();
+        hit = true;
+        break;
+      }
+
+      if (hit || bullet.y < -20) {
+        bullet.destroy();
+        this.bullets.splice(index, 1);
+      }
+    }
+  }
+
+  updateEnemies(seconds, time) {
+    for (let index = this.enemies.length - 1; index >= 0; index -= 1) {
+      const enemy = this.enemies[index];
+      enemy.y += enemy.speed * seconds;
+      enemy.x = clamp(enemy.x + enemy.drift * seconds, 18, WIDTH - 18);
+
+      if (
+        time >= this.invulnerableUntil &&
+        circlesOverlap(this.player.x, this.player.y, this.playerRadius, enemy.x, enemy.y, enemy.radius)
+      ) {
+        enemy.destroy();
+        this.enemies.splice(index, 1);
+        this.lives -= 1;
+        this.audio.damage();
+        this.invulnerableUntil = time + 950;
+        this.updateHud();
+        if (this.lives <= 0) {
+          this.endGame();
+          return;
+        }
+      } else if (enemy.y > HEIGHT + 28) {
+        enemy.destroy();
+        this.enemies.splice(index, 1);
+      }
+    }
+
+    this.player.setAlpha(time < this.invulnerableUntil ? 0.45 : 1);
+  }
+
+  updateHud() {
+    this.scoreText.setText("SCORE " + String(this.score).padStart(6, "0"));
+    this.waveText.setText("WAVE " + String(this.wave).padStart(2, "0"));
+    this.livesText.setText("HULL  " + ("♥ ".repeat(this.lives).trim() || "—"));
+  }
+
+  endGame() {
+    this.state = "gameover";
+    this.audio.gameOver();
+    this.player.setVisible(false);
+    this.showOverlay(
+      "SECTOR LOST",
+      "Final score: " + this.score.toLocaleString("en-US"),
+      "YOU REACHED WAVE " + this.wave,
+      "PRESS SPACE OR CLICK TO TRY AGAIN"
+    );
+  }
+}
