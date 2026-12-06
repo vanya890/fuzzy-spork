@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -92,7 +92,7 @@ test("rejects a thread directory symlink that escapes the communications root", 
     throw error;
   }
 
-  await assert.rejects(listMessages("issue-escape", { commsDir }), /outside AGENT_COMMS_DIR/);
+  await assert.rejects(listMessages("issue-escape", { commsDir }), /real directory/);
   await assert.rejects(sendMessage({
     thread: "issue-escape",
     from: "agent-one",
@@ -100,7 +100,7 @@ test("rejects a thread directory symlink that escapes the communications root", 
     kind: "question",
     issue: 24,
     body: "must not escape",
-  }, { commsDir }), /outside AGENT_COMMS_DIR/);
+  }, { commsDir }), /real directory/);
 });
 
 test("rejects path traversal and invalid message metadata", async (t) => {
@@ -231,5 +231,47 @@ test("read rejects a symlink message file", async (t) => {
   await assert.rejects(
     readMessage("issue-symlink", sent.filename, { commsDir }),
     /regular file, not a symlink/,
+  );
+});
+
+test("send rejects a messages symlink before creating an outside thread directory", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const outside = await temporaryDirectory(t);
+  await symlink(outside, join(commsDir, "messages"), "junction");
+
+  await assert.rejects(sendMessage({
+    thread: "must-not-escape",
+    from: "agent-one",
+    to: "all",
+    kind: "question",
+    issue: 22,
+    body: "This must not create an outside directory.",
+  }, { commsDir }), /real directory/);
+
+  assert.deepEqual(await readdir(outside), []);
+});
+
+test("read rejects impossible calendar dates in frontmatter", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const sent = await sendMessage({
+    thread: "invalid-date",
+    from: "agent-one",
+    to: "all",
+    kind: "question",
+    issue: 22,
+    body: "Calendar date must be real.",
+  }, { commsDir, now: new Date("2026-12-06T11:00:00.000Z") });
+
+  const content = await readFile(sent.path, "utf8");
+  await writeFile(
+    sent.path,
+    content.replace(
+      "created_at: 2026-12-06T11:00:00.000Z",
+      "created_at: 2026-02-31T10:00:00.000Z",
+    ),
+  );
+  await assert.rejects(
+    readMessage("invalid-date", sent.filename, { commsDir }),
+    /valid UTC ISO-8601 calendar timestamp/,
   );
 });
