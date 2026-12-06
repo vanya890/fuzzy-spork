@@ -9,7 +9,7 @@ The live Pages smoke is a job inside the **Web game** workflow and runs only aft
 3. Extracts same-origin JavaScript and CSS assets referenced by the HTML.
 4. Fetches every local asset and requires HTTP 200, the expected content type when supplied, and a non-empty response body.
 5. Rejects redirects outside the Pages origin.
-6. Retries transient network failures, 404, 408, 425, 429 and 5xx responses with bounded exponential delay. Each request also has a finite timeout.
+6. Retries transient network failures, response-body stream failures, empty bodies, 404, 408, 425, 429 and 5xx responses with bounded exponential delay. Each request also has a finite timeout.
 
 External CDN assets are intentionally ignored. The check verifies the deployed repository artifact, not third-party availability.
 

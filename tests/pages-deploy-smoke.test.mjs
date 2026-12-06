@@ -90,6 +90,53 @@ test("retries a transient asset failure", async () => {
   assert.equal(result.assets.find((asset) => asset.type === "javascript").attempts, 2);
 });
 
+test("retries a transient response-body stream failure", async () => {
+  let assetAttempts = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/app.js")) {
+      assetAttempts += 1;
+      if (assetAttempts === 1) {
+        return {
+          ...response(200, "", "text/javascript", url),
+          text: async () => { throw new TypeError("stream reset"); },
+        };
+      }
+      return response(200, "console.log('recovered');", "text/javascript", url);
+    }
+    return successfulFetch()(url);
+  };
+
+  const result = await smokePagesDeployment(PAGE_URL, {
+    fetchImpl,
+    retryDelayMs: 0,
+    sleep: async () => {},
+  });
+
+  assert.equal(assetAttempts, 2);
+  assert.equal(result.assets.find((asset) => asset.type === "javascript").attempts, 2);
+});
+
+test("retries a transient empty 200 response body", async () => {
+  let assetAttempts = 0;
+  const fetchImpl = async (url) => {
+    if (url.endsWith("/app.css")) {
+      assetAttempts += 1;
+      if (assetAttempts === 1) return response(200, "", "text/css", url);
+      return response(200, "#game-container { display: block; }", "text/css", url);
+    }
+    return successfulFetch()(url);
+  };
+
+  const result = await smokePagesDeployment(PAGE_URL, {
+    fetchImpl,
+    retryDelayMs: 0,
+    sleep: async () => {},
+  });
+
+  assert.equal(assetAttempts, 2);
+  assert.equal(result.assets.find((asset) => asset.type === "stylesheet").attempts, 2);
+});
+
 test("does not retry a permanent authorization failure", async () => {
   let attempts = 0;
   await assert.rejects(

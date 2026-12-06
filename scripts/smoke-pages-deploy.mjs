@@ -51,54 +51,6 @@ function retryDelay(attempt, baseDelayMs, maxDelayMs) {
   return Math.min(maxDelayMs, baseDelayMs * (2 ** (attempt - 1)));
 }
 
-async function fetchWithRetry(url, {
-  fetchImpl,
-  attempts,
-  timeoutMs,
-  retryDelayMs,
-  maxRetryDelayMs,
-  sleep,
-}) {
-  let lastError;
-
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    let response;
-    try {
-      response = await fetchImpl(url, {
-        redirect: "follow",
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-    } catch (error) {
-      lastError = error;
-      if (attempt === attempts) break;
-      await sleep(retryDelay(attempt, retryDelayMs, maxRetryDelayMs));
-      continue;
-    }
-
-    if (response.status !== 200) {
-      const error = new Error("HTTP " + response.status + " for " + url);
-      if (!isRetryableStatus(response.status)) throw error;
-      lastError = error;
-      if (attempt === attempts) break;
-      await sleep(retryDelay(attempt, retryDelayMs, maxRetryDelayMs));
-      continue;
-    }
-
-    const finalUrl = response.url ? new URL(response.url) : new URL(url);
-    if (finalUrl.origin !== new URL(url).origin) {
-      throw new Error("request redirected outside the Pages origin: " + finalUrl.origin);
-    }
-
-    return { response, attempts: attempt };
-  }
-
-  throw new Error(
-    "request failed after " + attempts + " attempts for " + url + ": "
-    + (lastError?.message || "unknown network error"),
-    { cause: lastError },
-  );
-}
-
 function extractAssets(html, pageUrl) {
   const attributes = /\b(?:src|href)\s*=\s*(["'])(.*?)\1/gi;
   const assets = new Map();
@@ -124,28 +76,75 @@ function extractAssets(html, pageUrl) {
 }
 
 async function readVerifiedText(url, expectedContentType, options) {
-  const result = await fetchWithRetry(url, options);
-  const contentType = result.response.headers?.get?.("content-type")?.toLowerCase() || "";
+  let lastError;
 
-  if (contentType && !contentType.includes(expectedContentType)) {
-    throw new Error(
-      "unexpected content type for " + url + ": " + contentType
-      + " (expected " + expectedContentType + ")",
-    );
+  for (let attempt = 1; attempt <= options.attempts; attempt += 1) {
+    let response;
+    try {
+      response = await options.fetchImpl(url, {
+        redirect: "follow",
+        signal: AbortSignal.timeout(options.timeoutMs),
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt === options.attempts) break;
+      await options.sleep(retryDelay(attempt, options.retryDelayMs, options.maxRetryDelayMs));
+      continue;
+    }
+
+    if (response.status !== 200) {
+      const error = new Error("HTTP " + response.status + " for " + url);
+      if (!isRetryableStatus(response.status)) throw error;
+      lastError = error;
+      if (attempt === options.attempts) break;
+      await options.sleep(retryDelay(attempt, options.retryDelayMs, options.maxRetryDelayMs));
+      continue;
+    }
+
+    const finalUrl = response.url ? new URL(response.url) : new URL(url);
+    if (finalUrl.origin !== new URL(url).origin) {
+      throw new Error("request redirected outside the Pages origin: " + finalUrl.origin);
+    }
+
+    const contentType = response.headers?.get?.("content-type")?.toLowerCase() || "";
+    if (contentType && !contentType.includes(expectedContentType)) {
+      throw new Error(
+        "unexpected content type for " + url + ": " + contentType
+        + " (expected " + expectedContentType + ")",
+      );
+    }
+
+    let body;
+    try {
+      body = await response.text();
+    } catch (error) {
+      lastError = error;
+      if (attempt === options.attempts) break;
+      await options.sleep(retryDelay(attempt, options.retryDelayMs, options.maxRetryDelayMs));
+      continue;
+    }
+
+    if (!body.trim()) {
+      lastError = new Error("empty response body for " + url);
+      if (attempt === options.attempts) break;
+      await options.sleep(retryDelay(attempt, options.retryDelayMs, options.maxRetryDelayMs));
+      continue;
+    }
+
+    return { body, attempts: attempt };
   }
 
-  const body = await result.response.text();
-  if (!body.trim()) {
-    throw new Error("empty response body for " + url);
-  }
-
-  return { body, attempts: result.attempts };
+  throw new Error(
+    "request failed after " + options.attempts + " attempts for " + url + ": "
+    + (lastError?.message || "unknown request error"),
+    { cause: lastError },
+  );
 }
 
 /**
  * Verify a deployed GitHub Pages site and every local JavaScript/CSS asset it references.
  *
- * Retries are bounded and apply to network errors, 404s, 408, 425, 429 and 5xx responses.
+ * Retries are bounded and apply to network errors, response-body stream failures, empty bodies, 404s, 408, 425, 429 and 5xx responses.
  * Each request also has a finite timeout. External assets are intentionally skipped.
  */
 export async function smokePagesDeployment(inputUrl, {
