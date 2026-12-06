@@ -1,48 +1,11 @@
-## Что изменено
+## Player-facing result
 
-Кратко опишите результат и зачем он нужен.
+What gets better for the player?
 
-## Связанные задачи
+## Checks
 
-- Closes #
-- Related PRs:
-- Integration batch:
+What tests/build/smoke checks actually ran?
 
-## Роль и происхождение
+## Follow-up (optional)
 
-- Agent ID:
-- Runtime session ID:
-- Роль:
-- Базовый SHA:
-- Итоговый SHA:
-
-## Область изменений
-
-- Подсистемы:
-- Изменённые публичные контракты:
-- Новые зависимости:
-- Миграции/изменения форматов:
-
-## Проверки
-
-| Проверка | Команда или CI run | Результат |
-|---|---|---|
-| Форматирование | | PASS / FAIL / NOT RUN |
-| Unit tests | | PASS / FAIL / NOT RUN |
-| Integration tests | | PASS / FAIL / NOT RUN |
-| Build / smoke test | | PASS / FAIL / NOT RUN |
-| Security / dependency checks | | PASS / FAIL / NOT RUN |
-
-Укажите SHA, на котором действительно выполнялись проверки.
-
-## Риски и ограничения
-
-- Известные дефекты:
-- Непроверенные сценарии:
-- Блокирующие замечания:
-
-## Handoff
-
-- Следующая роль:
-- Следующий конкретный шаг:
-- Что намеренно не входит в этот PR:
+Non-blocking polish or known limitations.
