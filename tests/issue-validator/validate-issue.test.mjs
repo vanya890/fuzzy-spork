@@ -75,6 +75,13 @@ test("CLI accepts valid Markdown from stdin", () => {
   assert.match(result.stdout, /validation: PASS/);
 });
 test("rejects an empty body", () => assert.match(validateIssueBody("")[0], /empty/i));
+test("does not treat backslash-escaped backticks as code delimiters", () => {
+  const tick = String.fromCharCode(96);
+  const slash = String.fromCharCode(92);
+  const replacement = "A literal escaped tick: " + slash + tick + " followed by visible context.";
+  const issue = validIssue.replace("Сейчас шаблон не проверяется автоматически, поэтому неполные задачи могут попасть в очередь.", replacement);
+  assert.deepEqual(validateIssueBody(issue), []);
+});
 test("preserves inline code spans containing comment markers", () => {
   const tick = String.fromCharCode(96);
   const replacement = "Use " + tick + "<!--" + tick + " literally.\n"
