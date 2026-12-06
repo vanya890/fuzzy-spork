@@ -8,6 +8,11 @@ A browser-first arcade Space Shooter. The goal is a game people enjoy playing: r
 
 The first Web vertical slice is **Starfall**: pilot a ship, dodge incoming enemies, hold fire, survive escalating waves and chase a higher score.
 
+- **Enemy archetypes:** Scouts zigzag, raiders drift laterally, and durable tanks move straight down. Tanks are introduced from wave 3.
+- **Wave pressure:** Spawn batches grow gradually and a per-wave active-enemy cap prevents runaway enemy counts.
+- **Boss encounters:** A boss arrives every four waves starting at wave 7. A visible incoming warning precedes the encounter; boss health and score reward scale with progression.
+- **Best score:** The personal best is stored locally in the current browser and shown in the HUD/game-over screen.
+
 ### Run locally
 
 Requirements: Node.js 24 and npm.
