@@ -2,27 +2,11 @@ name: Project CI
 
 on:
   pull_request:
-    paths:
-      - "src/agent-swarm/scheduling/**"
-      - "tests/role-quotas.test.mjs"
-      - "tests/test_audit_worktrees.py"
-      - "scripts/coordination/audit_worktrees.py"
-      - "docs/coordination/role-quota-calculator.md"
-      - "docs/coordination/worktree-audit.md"
-      - ".github/workflows/role-quota-tests.yml"
   push:
     branches:
       - "main"
       - "develop"
       - "agent/**"
-    paths:
-      - "src/agent-swarm/scheduling/**"
-      - "tests/role-quotas.test.mjs"
-      - "tests/test_audit_worktrees.py"
-      - "scripts/coordination/audit_worktrees.py"
-      - "docs/coordination/role-quota-calculator.md"
-      - "docs/coordination/worktree-audit.md"
-      - ".github/workflows/role-quota-tests.yml"
 
 permissions:
   contents: read
@@ -50,9 +34,19 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Run role quota tests
-        run: node --test tests/role-quotas.test.mjs
-      - name: Run worktree audit tests
-        run: python -m unittest discover -s tests -p "test_audit_worktrees.py" -v
+      - name: Run all Node.js test suites
+        shell: bash
+        run: |
+          test_files=()
+          while IFS= read -r -d '' file; do
+            test_files+=("$file")
+          done < <(find tests -type f -name '*.test.mjs' -print0 | sort -z)
+          if [ "${#test_files[@]}" -gt 0 ]; then
+            node --test "${test_files[@]}"
+          else
+            echo "No Node.js test suites found; skipping."
+          fi
+      - name: Run Python test suites
+        run: python -m unittest discover -s tests -p "test_*.py" -v
       - name: Compile worktree auditor
         run: python -m py_compile scripts/coordination/audit_worktrees.py
