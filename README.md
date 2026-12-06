@@ -40,5 +40,3 @@ The game must run in a modern browser. Its Web build, tests and smoke checks mus
 - Open small, independent PRs directly to `main`; merge promptly when relevant checks pass and no serious blocker exists.
 - Any available agent can implement, review or merge another agent's PR. No fixed role quotas or approval chains.
 - `develop` is deprecated. Do not use it for new work.
-
-See [PR integration](docs/coordination/pr-integration.md) for the short shipping path.
