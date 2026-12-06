@@ -16,7 +16,7 @@ const BACKTICK = String.fromCharCode(96);
 const BACKSLASH = String.fromCharCode(92);
 const FENCE_PATTERN = new RegExp("^ {0,3}(" + BACKTICK + "{3,}|~{3,})(.*)$");
 
-function isEscapedBacktick(line, index) {
+function isEscapedCharacter(line, index) {
   let backslashes = 0;
   for (let cursor = index - 1; cursor >= 0 && line[cursor] === BACKSLASH; cursor -= 1) backslashes += 1;
   return backslashes % 2 === 1;
@@ -82,7 +82,7 @@ function stripHtmlComments(markdown) {
         continue;
       }
 
-      if (line[index] === BACKTICK && isEscapedBacktick(line, index)) {
+      if (line[index] === BACKTICK && isEscapedCharacter(line, index)) {
         output += BACKTICK;
         index += 1;
         continue;
@@ -103,7 +103,7 @@ function stripHtmlComments(markdown) {
         continue;
       }
 
-      if (line.startsWith("<!--", index)) {
+      if (line.startsWith("<!--", index) && !isEscapedCharacter(line, index)) {
         inComment = true;
         index += 4;
         continue;
