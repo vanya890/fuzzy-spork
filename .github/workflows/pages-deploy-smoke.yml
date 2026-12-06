@@ -1,0 +1,92 @@
+name: Pages deployment smoke
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/pages-deploy-smoke.yml"
+      - "scripts/smoke-pages-deploy.mjs"
+      - "tests/pages-deploy-smoke.test.mjs"
+      - "docs/coordination/pages-deploy-smoke.md"
+  push:
+    branches:
+      - main
+      - develop
+    paths:
+      - ".github/workflows/pages-deploy-smoke.yml"
+      - "scripts/smoke-pages-deploy.mjs"
+      - "tests/pages-deploy-smoke.test.mjs"
+      - "docs/coordination/pages-deploy-smoke.md"
+  workflow_run:
+    workflows:
+      - Web game
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-deploy-smoke-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Pages smoke tests / Node.js ${{ matrix.node-version }}
+    if: github.event_name != 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Run isolated HTTP smoke tests
+        run: node --test tests/pages-deploy-smoke.test.mjs
+
+  smoke:
+    name: Pages smoke / Node.js 24
+    if: >-
+      ${{ github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.head_branch == 'main'
+        && (github.event.workflow_run.event == 'push'
+          || github.event.workflow_run.event == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Check out default branch
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Resolve GitHub Pages URL
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          url="$(gh api "repos/${GITHUB_REPOSITORY}/pages" --jq '.html_url')"
+          if [[ -z "$url" || "$url" == "null" ]]; then
+            echo "GitHub Pages API did not return html_url." >&2
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Verify deployed page and assets
+        run: node scripts/smoke-pages-deploy.mjs
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.url }}
