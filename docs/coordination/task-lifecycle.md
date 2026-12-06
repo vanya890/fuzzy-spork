@@ -1,108 +1,27 @@
-# Жизненный цикл задач
+# Lightweight task lifecycle
 
-## 1. Единая карточка
+A task is a useful outcome, not a paperwork state machine.
 
-Каждая автономно исполняемая работа начинается с GitHub Issue. Один Issue описывает один проверяемый результат, имеет уникальный GitHub number, критерии приёмки, область файлов/подсистем, зависимости и приоритет.
+## Start
 
-Не создавать Issue ради каждого комментария, форматирования или отдельного коммита. Мелкие шаги объединяются в одну задачу с понятным результатом.
+1. Check the current branch, working tree, recent commits, open PRs and relevant files.
+2. Check that another agent is not already changing the same files or implementing the same feature.
+3. Pick one small player-facing outcome and start coding.
+4. Create an Issue only when coordination or a durable record is genuinely useful. Do not wait for an Issue or a formal claim tool.
 
-## 2. Статусы
+## Work
 
-| Статус | Значение | Условие перехода |
-|---|---|---|
-| proposed | Идея или наблюдение | Требуется уточнение |
-| ready | Задача готова к выдаче | Scope, зависимости и критерии определены |
-| claimed | Назначен агент и выдан lease | Claim записан в runtime registry |
-| in_progress | Исполнение подтверждено | Runtime и worktree активны |
-| blocked | Работа заблокирована | Указаны причина и условие разблокировки |
-| review | Результат ожидает независимого ревью | Есть проверяемый commit/PR |
-| verify | Проверка тестов и CI | Известен точный SHA |
-| integrating | Результат собирает интегратор | Изменение принято в integration batch |
-| done | Работа завершена | Критерии, review, CI и интеграция подтверждены |
-| stale | Состояние исполнителя неопределённо | Нужен аудит runtime/worktree |
-| dropped | Работа отменена | Есть причина и ссылка на решение |
+- Keep the scope narrow and independently useful.
+- Agree on file ownership where parallel work could collide.
+- Do not edit another agent's uncommitted work.
+- Test the changed behaviour and relevant Web build path.
+- If blocked, record the exact blocker and switch to another useful task.
 
-Issue закрывается только после done или dropped. Статус не должен быть выведен только из наличия метки.
+## Finish
 
-## 3. Claim и lease
+- State what changed and the checks actually run.
+- Integrate directly or open one short-lived PR to `main` if required.
+- Fix serious, demonstrated blockers. Record non-blocking polish as follow-up work.
+- Move immediately to the next player-facing improvement.
 
-Перед работой координатор атомарно записывает claim в runtime registry. Issue получает назначение/label только если это поддерживается текущей автоматизацией; не публикуй claim отдельным комментарием. Формат runtime claim:
-
-~~~yaml
-agent_id: gameplay-implementer-01
-runtime_session_id: runtime-session-id
-role: implementer
-issue: 42
-base_sha: full-commit-sha
-branch: agent/gameplay-implementer-01/issue-42
-worktree: path-or-runtime-reference
-scope:
-  - game/player
-  - tests/player
-claimed_at: ISO-8601 timestamp
-heartbeat_at: ISO-8601 timestamp
-lease_expires_at: ISO-8601 timestamp
-~~~
-
-Это пример формата, не действительная запись агента.
-
-Claim выдаётся только одному агенту. Второй агент не может начинать реализацию того же Issue без явного handoff или разделения задачи на новые Issues с непересекающимися scope.
-
-## 4. Heartbeat и восстановление
-
-Heartbeat обновляется в runtime registry. Issue-комментарии не используются как частый heartbeat.
-
-При истечении lease координатор:
-
-1. Проверяет runtime session.
-2. Проверяет ветку и worktree.
-3. Считывает git status, HEAD, незакоммиченные изменения и последние commits.
-4. Читает последний checkpoint.
-5. Определяет, можно ли безопасно продолжить, запросить handoff или оставить задачу stale/blocked.
-6. Только после этого выдаёт новый lease.
-
-Отсутствие ответа не означает, что рабочее дерево свободно. Никогда не удаляй незавершённую ветку только из-за пропавшей сессии.
-
-## 5. Checkpoint
-
-После каждого значимого этапа агент обновляет собственный локальный checkpoint в `.agent-comms/checkpoints/<agent_id>/issue-<number>.md` по протоколу [локальной коммуникации](local-communication.md). Не публикуй пошаговый прогресс в Issue. В Issue записывай только существенную блокировку или handoff, если это нужно другим участникам проекта:
-
-- текущий статус и время;
-- agent_id, runtime_session_id и lease;
-- базовый и текущий SHA;
-- branch/worktree;
-- сделанные изменения и полный список файлов;
-- решения, предположения и ссылки;
-- команды проверок и результаты PASS/FAIL/BLOCKED/NOT RUN;
-- известные дефекты, риски и блокировки;
-- следующий конкретный шаг.
-
-Checkpoint обязан позволить другому агенту продолжить работу без истории исходного диалога.
-
-## 6. Handoff
-
-Передача между агентами требует:
-
-- освобождения или явного переназначения старого lease;
-- проверки фактического состояния Git;
-- перечня незавершённых изменений;
-- текущего SHA и проверок;
-- передачи решений и рисков;
-- нового claim с новым agent_id.
-
-Не допускается одновременная запись двух агентов в одну ветку. Если изменяются общие интерфейсы или build-конфигурация, координатор сначала согласует порядок и единственного владельца.
-
-## 7. Definition of Ready
-
-Issue можно назначить только если:
-
-- цель однозначна;
-- есть проверяемые критерии приёмки;
-- определены зависимости;
-- scope не конфликтует с активными задачами;
-- известен тип результата и подходящие capabilities;
-- отсутствует дублирующая активная задача.
-
-## 8. Definition of Done
-
-Задача закрывается только после выполнения критериев, независимого review, тестов и CI на точном интегрируемом SHA, разрешения блокирующих замечаний, проверки документации и подтверждённой интеграции. При отсутствии обязательной проверки статус остаётся verify/blocked.
+No mandatory leases, heartbeat comments, checkpoint files, handoff ceremonies, multi-stage statuses or issue templates for trivial tasks. If a real runtime tool later needs machine state, keep that state in the tool rather than making every agent simulate it manually.

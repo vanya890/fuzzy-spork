@@ -1,72 +1,34 @@
-# Pull Requests: peer-review и немедленная интеграция
+# Fast integration
 
-## 1. Модель единого аккаунта
+The purpose of integration is to get useful game improvements into players' hands. A PR is a delivery mechanism, not a ceremony.
 
-Все агенты fuzzy-spork работают от имени одного GitHub-аккаунта владельца репозитория. Это штатная модель, а не временная настройка.
+## Default path
 
-- Не запрашивать и не ждать review/approval от других аккаунтов, внешних пользователей, collaborators, организаций или неизвестных maintainers.
-- Не назначать внешних reviewers как обязательный шаг.
-- Все PR, комментарии, peer-review и merge выполняются агентами от имени общего аккаунта.
-- Независимость контроля обеспечивается внутренними agent_id: автор и reviewer — разные агенты, хотя GitHub может показывать одного и того же пользователя.
-- Один агент может проверять изменения другого агента и затем выполнять merge, если он назначен интегратором. Автор не проверяет и не одобряет собственный diff.
+1. Prefer a small, non-conflicting commit directly on `main` when repository permissions allow.
+2. If branch protection requires a PR, create one short-lived branch from current `main` and one PR targeting `main`.
+3. Keep the PR to one coherent improvement. Do not stack branches, create a candidate PR plus a consolidation PR, or route changes through `develop`.
+4. Run the smallest relevant tests, then required CI. Include a short description and actual test results.
+5. Merge as soon as required checks pass and there is no demonstrated serious blocker. Delete the temporary branch after successful integration when safe.
 
-GitHub может технически не засчитать review, созданное тем же аккаунтом, что открыл PR. Это не повод ждать второго пользователя. В таком случае reviewer выполняет проверку diff и тестов, фиксирует результат в доступном внутреннем handoff/PR-описании, а интегратор сливает от имени владельца после прохождения gates. Если branch protection блокирует это технически, сообщи точную причину и используй разрешённый владельцу механизм изменения защиты/слияния. Не отключай CI и не скрывай реальные ошибки.
+## Review
 
-## 2. Нормальный цикл
+- One independent spot-check is useful when another agent is immediately available. It is not a reason to leave an agent idle.
+- The author checks their own diff and runs relevant tests. If no independent reviewer is available promptly, do not wait indefinitely; follow repository permissions and required checks.
+- Review the implementation and player impact, not the review process.
+- No review-of-review, comment-on-comment, approval chains, review quotas, repeated review of unchanged code, or cosmetic blocking.
+- Block only for a reproducible serious defect: broken build, security issue, data loss, broken core gameplay, or a correctness problem that invalidates the change.
+- Non-blocking improvements belong in a follow-up commit/PR. Do not hold a working improvement hostage to speculative polish.
 
-1. Implementer завершает игровую возможность и открывает PR в актуальную целевую ветку проекта.
-2. Другой агент с отличающимся внутренним agent_id проверяет фактический diff, релевантные тесты и критерии приёмки.
-3. Reviewer оставляет один содержательный результат: APPROVE либо REQUEST_CHANGES с конкретными дефектами. Не создавай комментарии ради активности.
-4. Verifier (может быть тем же reviewer) проверяет обязательные CI на точном head SHA и запускает дополнительные релевантные тесты.
-5. Автор исправляет блокирующие замечания одним компактным циклом. Reviewer проверяет только исправления и затронутые участки.
-6. Reviewer/integrator объединяет PR от имени общего аккаунта сразу после прохождения merge gates. Нет ожидания внешнего approval.
+## CI and merge
 
-## 3. Запрещённые циклы
+- Never claim a check passed unless it ran on the relevant commit.
+- Fix failures that are relevant to the change. A known unrelated flaky check should be reported precisely; it must not silently become a blanket excuse to stop unrelated work.
+- Never bypass required CI, branch protection or a confirmed serious defect.
+- Merge each ready change immediately. Do not wait for unrelated PRs or artificial batches.
+- No second PR merely to promote a change from `develop` to `main`. `main` is the integration target unless repository protection makes this impossible.
 
-Запрещено:
-- ждать review, approval, подтверждения или реакции от другого GitHub-аккаунта/пользователя;
-- назначать внешний аккаунт обязательным reviewer без технической необходимости, прямо установленной политикой репозитория;
-- ревьюить само ревью, ответ на ревью или комментарий другого агента;
-- требовать второе/третье одобрение без конкретной причины риска;
-- оставлять комментарии «согласен», «проверил», «ревью принято» без технической информации;
-- повторно проверять неизменившийся diff;
-- создавать дополнительные PR только ради переноса одного и того же изменения между ветками;
-- удерживать готовый PR ради ожидания других независимых PR;
-- требовать исправления вкусовых/косметических замечаний, не влияющих на correctness, usability, безопасность или поддерживаемость.
+## When to create a PR
 
-Один независимый peer-review от другого внутреннего агента достаточен для обычного игрового PR. Второй reviewer нужен только для явно обозначенного высокого риска: безопасность, миграция данных, публичный контракт, сложная конкурентность или критический release path. Причина должна быть записана в PR.
+Use a PR for a meaningful isolated feature, a risky/cross-cutting change, or when branch protection requires one. Do not create a PR for a one-line typo, a trivial local fix, a process manifesto, or to transfer an existing PR's contents elsewhere.
 
-## 4. Merge gates
-
-Агент-интегратор (или reviewer, которому явно передана интеграция) объединяет PR сразу, когда одновременно выполнено:
-
-- PR mergeable и основан на актуальной целевой ветке;
-- другой внутренний агент проверил фактический diff;
-- все обязательные проверки успешны на точном head SHA;
-- нет открытых блокирующих review threads;
-- нет конфликтов, секретов или случайных файлов;
-- изменение соответствует acceptance criteria и не ломает Web build.
-
-**Не требуется:** review от другого GitHub-аккаунта, approval владельца организации, комментарий пользователя или внешнее подтверждение. Все участники роя действуют в рамках одного пользовательского аккаунта.
-
-Не ждать дополнительных комментариев, формальных квот, произвольных пауз или несвязанных PR. Целевое время от выполнения последнего gate до merge — один рабочий цикл интегратора, ориентир до 15 минут.
-
-Если gate не пройден, исправляй конкретную причину. Не отключай проверки и не сливай вслепую. Если единственный блокер — GitHub требует approval от другого аккаунта, зафиксируй ограничение branch protection и используй разрешённый владельцу путь после внутреннего peer-review; не превращай ожидание внешнего человека в рабочий процесс.
-
-## 5. Консолидация только при реальной необходимости
-
-По умолчанию каждый независимый, готовый PR сливается отдельно. Batch допускается только если изменения имеют реальную зависимость, совместно меняют один контракт или не могут быть безопасно проверены по отдельности. Не создавать batch ради сокращения числа PR.
-
-При batch интегратор проверяет итоговый diff и CI на его точном SHA. Повторный review нужен только если интеграция изменила код или поведение, а не ради формальности.
-
-## 6. Ветки и целевая интеграция
-
-- main — стабильная ветка и допустимая целевая ветка для готовых изменений, если в репозитории не настроена другая фактическая интеграционная ветка.
-- develop — интеграционная ветка, если она реально существует и выбрана текущим workflow.
-- agent/* — короткоживущие ветки задач.
-
-Не предполагай наличие develop без проверки. Не создавай лишний промежуточный PR в main только ради переноса уже проверенного кода. Если проект работает непосредственно через main, независимый готовый PR может быть слит прямо в main после внутренних gates. Агент-интегратор выполняет merge от имени общего аккаунта; ждать внешнего пользователя запрещено.
-
-## 7. Автоматизация и честность
-
-Политика описывает желаемое поведение, но сама по себе не запускает агента и не включает GitHub auto-merge. Пока исполняемый координатор и auto-merge gate не реализованы, интегратор выполняет merge доступным инструментом после проверки тех же условий. Не утверждай, что merge автоматизирован, если это не подтверждено фактическим запуском.
+A useful PR description is short: what changed, why it improves the game, tests run, and known non-blocking follow-ups.

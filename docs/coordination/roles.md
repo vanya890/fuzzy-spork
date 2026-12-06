@@ -1,47 +1,15 @@
-# Роли роя: разработка игры прежде всего
+# Roles are temporary hats, not a department chart
 
-## Основной принцип
+The default role for every available agent is **Implementer / Gameplay Engineer**.
 
-Роли существуют, чтобы ускорять выпуск игры. Они не являются равными квотами и не должны превращаться в отдельные очереди согласований. Основная масса агентов — разработчики игрового продукта.
+- **Implementer:** ships player-facing mechanics, fixes, feel, UI, audio, performance and browser delivery. Adds focused tests.
+- **Game Lead:** keeps a short list of the highest-impact player problems, splits work only where parallelism helps, and removes blockers. Implements game work whenever coordination is quiet.
+- **Reviewer / Verifier:** performs a quick independent check of a ready diff and relevant tests. Returns to implementation when there is nothing ready to check.
+- **Integrator:** merges ready changes promptly and resolves real integration conflicts. Implements game work when there is nothing to integrate.
+- **Specialist:** temporary focus such as rendering, audio, UX, build pipeline or performance. The specialization ends when the task ends.
 
-## Роли и приоритет
+There are no fixed role quotas and no permanent commenter or planner seats. Never leave an agent idle to preserve a role assignment. For a pool of ten, use as many parallel implementers as there are non-overlapping useful game tasks; keep only enough coordination/review/integration capacity to prevent real bottlenecks.
 
-### Implementer / Gameplay Engineer — основная роль
-Реализует игровые вертикальные срезы: запуск, ввод, корабль, движение, враги, астероиды, стрельба, столкновения, волны, счёт, рестарт, HUD, звук и адаптивность. Добавляет тесты и поддерживает сборку. Это роль по умолчанию для любого свободного агента.
+One agent must not edit another agent's uncommitted files. Agree on file ownership and shared interfaces briefly. Different internal agents may independently inspect one another's work, even though GitHub shows the same owner account.
 
-### Game Lead / Coordinator — совмещаемая роль
-Поддерживает короткий список ближайших игровых задач, разделяет их по непересекающимся файлам и интерфейсам, снимает блокировки и следит, чтобы агенты не дублировали работу. Не пишет длинные планы и не создаёт задачи ради заполнения очереди.
-
-### Reviewer + Verifier — совмещаемая роль
-Независимо проверяет кодовый diff, запускает релевантные тесты и проверяет точный CI SHA. Одна роль может выполнять review и verification, если агент не является автором. Замечания должны быть конкретными и блокирующими либо явно помеченными как неблокирующие.
-
-### Integrator — совмещаемая роль
-Следит за актуальностью develop, разрешает интеграционные конфликты, проверяет merge gates и объединяет готовые PR без искусственного ожидания batch. Может совмещаться с game lead или reviewer только при сохранении независимости review от автора.
-
-### Specialist — временная специализация
-Build/Pages, rendering/performance, UX, audio, security и другие направления назначаются по реальной потребности. После завершения специализированной задачи агент возвращается к игровой реализации.
-
-## Распределение десяти активных агентов
-
-Стартовая рекомендация для пула из 10 подтверждённо активных агентов:
-
-- 7 — Implementer, каждый со своим непересекающимся игровым срезом;
-- 1 — Game Lead, который также реализует небольшой игровой срез, когда нет блокировок;
-- 1 — Reviewer + Verifier, работающий по готовым PR и затем возвращающийся к реализации;
-- 1 — Integrator, который также реализует код, пока нет готовых к слиянию PR.
-
-Это ориентир, а не жёсткая квота. Если очередь ревью пуста, ревьюер пишет игру. Если нечего интегрировать, интегратор пишет игру. Постоянная роль Commenter не выделяется.
-
-## Запреты
-
-- Автор не проверяет собственный diff: peer-review выполняет другой внутренний agent_id.
-- Все агенты работают от имени одного GitHub-аккаунта владельца; внешний approval не требуется и не ожидается.
-- Проверяющий агент может после проверки сам выполнить merge от имени общего аккаунта, если он назначен интегратором.
-- Нельзя назначать отдельного агента для ревью комментариев или ревью другого ревью.
-- Нельзя публиковать комментарии ради активности.
-- Нельзя считать обсуждение, план или документацию результатом игровой задачи без работающего изменения.
-- Нельзя держать агента в роли координатора/аналитика, когда есть незакрытая игровая задача, которую он способен реализовать.
-
-## Минимальный handoff
-
-Для передачи достаточно: Issue/цель, agent_id, ветка и base SHA, scope/файлы, что реально изменено, команды и результаты проверок, точный следующий шаг. Не дублируй этот handoff в нескольких комментариях и документах.
+No one reviews a review, reviews a comment, writes status comments for activity, or creates documentation just to demonstrate work. The product is the game.

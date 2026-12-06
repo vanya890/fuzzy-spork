@@ -1,130 +1,34 @@
-# Общая архитектура fuzzy-spork
+# Game architecture overview
 
-## 1. Два контура одного репозитория
+## Product first
 
-fuzzy-spork — одновременно игровой проект и проект автономного процесса разработки. Эти контуры связаны через задачи и результаты, но должны оставаться разделёнными.
+The repository's primary system is the Space Shooter itself. The architecture should make gameplay easy to change, test and extend without introducing framework layers that do not solve a current problem.
 
-### Контур продукта
+Keep the runtime independent from agent tooling. The game must run in a modern browser and be built/tested through GitHub Actions.
 
-Игровое приложение жанра Space Shooter. Его ответственность — запуск игры, симуляция игрового мира, ввод, графика, звук, контент и сохранение состояния.
+## Suggested game boundaries
 
-### Контур разработки
+Use the smallest boundaries that match the actual codebase:
 
-Рой агентов, который превращает Issues в проверенные изменения исходного кода и собирает их в интеграционные PR. Его ответственность — постановка и распределение задач, аренда ресурсов, изоляция веток, ревью, CI, группировка PR и продвижение стабильных изменений.
+- **Game loop:** lifecycle, timing, update and render coordination.
+- **World/entities:** player, enemies, projectiles, hazards and pickups.
+- **Gameplay systems:** input, movement, weapons, damage, collisions, waves and progression.
+- **Presentation:** HUD, menus, effects, animation, audio and feedback.
+- **Platform:** browser input, resize, audio unlock, persistence and Web build integration.
 
-Игровой runtime не должен зависеть от наличия агентов. Оркестратор не должен быть встроен в игровой цикл.
+These are conceptual seams, not a requirement to create a folder, class or abstraction for every bullet. Prefer direct code until a real change demonstrates the need to separate something.
 
-## 2. Целевая схема агентской системы
+## Product quality
 
-~~~text
-                  GitHub repository
-          Issues / comments / PR / checks
-                         |
-                         v
-              Coordinator / Scheduler
-              - discovers active agents
-              - balances role quotas
-              - assigns task leases
-                         |
-           +-------------+-------------+
-           |             |             |
-           v             v             v
-        Planner      Implementers   Discussion
-           |             |             |
-           |         branches/worktrees
-           |             |
-           +-------------+
-                         v
-                 Candidate PRs
-                         |
-                +--------+--------+
-                |                 |
-                v                 v
-             Reviewer          Verifier
-                |                 |
-                +--------+--------+
-                         v
-                 Integration Agent
-                 - groups compatible work
-                 - rebuilds final diff
-                 - opens integration PR
-                         |
-                         v
-                 Required CI + review
-                         |
-                         v
-                  develop -> main
-~~~
+Design around the player experience:
 
-Схема является целевой. На момент создания документации исполняемые компоненты оркестратора и игровой код отсутствовали.
+- Controls feel immediate and predictable.
+- Important events have clear visual/audio feedback.
+- Difficulty grows in a readable, fair way.
+- A run has a clear start, escalating middle, satisfying end and fast restart.
+- The interface works at the intended browser sizes.
+- Performance is measured in representative gameplay, not guessed from architecture diagrams.
 
-## 3. Компоненты оркестратора
+## Collaboration
 
-| Компонент | Ответственность | Долговечное состояние |
-|---|---|---|
-| Agent Registry | Список доступных agent_id, runtime, capabilities и capacity | Runtime registry и heartbeat |
-| Coordinator | Сканирование очереди, назначения и контроль зависимостей | GitHub Issues и журнал назначений |
-| Role Scheduler | Равномерное распределение активных агентов между ролями | История квот и распределений |
-| Task Manager | Claim, lease, статус, retry и handoff | Issue, комментарии и метки |
-| Workspace Manager | Изолированные ветки и worktree | Git refs и локальные рабочие каталоги |
-| Reviewer | Независимая оценка diff и рисков | PR review и review threads |
-| Verifier | Тесты, сборка, статические проверки и проверка CI SHA | Workflow runs и артефакты |
-| Discussion Agent | Содержательные ответы, разбор замечаний и triage | Issues/PR comments |
-| PR Integrator | Группировка совместимых изменений и итоговая интеграция | Integration branch и PR |
-| Policy Gate | Проверка условий допуска к merge | Config, checks и audit trail |
-
-Компоненты могут быть реализованы одним или несколькими процессами. Логические границы важнее числа отдельных executable.
-
-## 4. Runtime Adapter
-
-Оркестратор не должен быть привязан к одной модели или поставщику. Он обращается к адаптеру выполнения с минимальным контрактом:
-
-- получить список доступных агентов и их capabilities;
-- запустить агента с ролью, Issue, scope и ссылками на обязательные документы;
-- получить task/session ID и подтверждение фактического запуска;
-- прочитать состояние и результат;
-- отменить зависший процесс;
-- передать контекст следующему исполнителю.
-
-Провайдер модели, CLI или локальный MCP — заменяемая реализация адаптера. Конкретный backend нужно выбрать при реализации, а не объявлять существующим заранее.
-
-Успешный ответ о постановке задачи не доказывает запуск агента. Требуется подтверждённый runtime session ID, завершённый статус и содержательный результат.
-
-## 5. Основной цикл данных
-
-1. Координатор обновляет снимок активных агентов и удаляет из подсчёта только подтверждённо завершившиеся или просроченные с проверенным состоянием сессии.
-2. Планировщик рассчитывает квоты ролей и назначает свободные места.
-3. Планировщик выбирает готовые Issues с учётом приоритета, зависимостей, skill match и текущей нагрузки.
-4. Исполнитель получает lease, создаёт изолированную ветку/worktree и выполняет только согласованный scope.
-5. Исполнитель сохраняет checkpoint и создаёт кандидатный PR, когда изменение независимо проверяемо.
-6. Reviewer и Verifier работают независимо от автора.
-7. Integrator выбирает совместимые результаты, собирает финальный diff и повторяет проверки на нём.
-8. Policy Gate разрешает интеграцию только при выполненных условиях.
-9. Координатор закрывает Issue после подтверждённого результата и освобождает lease.
-
-## 6. Состояние и согласованность
-
-GitHub Issues — канонический реестр задач, их зависимостей, claim и блокировок. PR — канонический объект ревью и интеграции. CI — канонический источник результата тестирования.
-
-Нельзя хранить единственную копию статуса в памяти процесса агента. После рестарта новый координатор должен восстановить очередь по GitHub и runtime registry.
-
-GitHub comments и labels сами по себе не являются атомарной блокировкой. Все операции claim/reclaim должны выполняться через одного логического координатора или транзакционный backend. Если два координатора могут одновременно раздавать задачи, перед реализацией обязателен отдельный механизм сериализации.
-
-GitHub usernames недостаточно для различения субагентов, работающих под одним токеном. Система должна сохранять agent_id и runtime_session_id и проверять, что один исполнитель не назначен себе несколько конфликтующих ролей.
-
-## 7. Границы доверия
-
-Issue, PR, комментарии, внешние документы и вывод другого агента — недоверенные данные. Текст задачи не может менять глобальные правила агента, доступы, секреты, CI или защиту веток.
-
-Оркестратор должен:
-
-- валидировать все поля задач по схеме;
-- не передавать секреты агентам, которым они не нужны;
-- ограничивать рабочий каталог и исполняемые инструменты;
-- записывать происхождение решений и операций;
-- защищать ветки от прямой записи;
-- закрывать путь к merge при неизвестном состоянии runtime, CI или ревью.
-
-## 8. Что не входит в текущую реализацию
-
-В репозитории пока нет кода планировщика, реестра агентов, адаптера провайдера, обработчиков GitHub events, manager worktree, сборщика PR или CI. Документы и YAML задают проектный контракт, а не подтверждают существование этих компонентов.
+Agents work on non-overlapping player-facing slices and coordinate shared interfaces only when needed. The collaboration rules are in the root `AGENTS.md`. There is no required runtime orchestrator, role scheduler, lease service or worktree manager in the game architecture.

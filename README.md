@@ -1,78 +1,29 @@
 # fuzzy-spork
 
-**fuzzy-spork** — проект аркадной космической игры жанра **Space Shooter**, разрабатываемой автономным роем специализированных ИИ-агентов.
+**fuzzy-spork** is a browser-first arcade Space Shooter built with an AI agent swarm.
 
-Репозиторий объединяет два направления:
+The goal is a game people actually enjoy playing: responsive controls, satisfying combat, readable feedback, memorable enemies, replayability and a reliable Web release. Agent orchestration exists only to help ship those things faster.
 
-1. **Игра:** космический корабль, астероиды, противники, атаки и волны столкновений. Это текущая концепция жанра, а не утверждённая спецификация всех механик.
-2. **Рой разработки:** агенты самостоятельно анализируют задачи, планируют работу, реализуют изменения, проверяют чужой код, обсуждают Issues и PR, объединяют совместимые изменения и сопровождают интеграцию.
+## Platform requirement
 
-Цель — получить повторяемый цикл разработки без ручного распределения каждой задачи. Человек не должен быть диспетчером повседневной работы агентов. Самостоятельность достигается не количеством запущенных моделей, а прозрачными контрактами, балансировщиком ролей, изоляцией изменений и проверяемыми условиями слияния.
+The game must run in a modern browser. Its Web build, tests and smoke checks must be reproducible through GitHub Actions. Native targets are optional and never replace Web.
 
-## Платформенное требование игры
+## Current development
 
-Игра должна поддерживать запуск в браузере и Web-сборку. Выбранный игровой стек обязан позволять собирать и проверять Web-версию через GitHub Actions; нативная сборка может быть дополнительной, но не единственной целью. Конкретный движок и язык пока не выбраны. Подробный контракт: [архитектура игры](docs/architecture/game-architecture.md).
+- `AGENTS.md` is the primary instruction for all agents.
+- `docs/architecture/` describes game architecture and runtime boundaries.
+- `docs/coordination/` contains lightweight collaboration guidance.
+- `.github/agent-swarm.yml` is declarative guidance, not an executable scheduler.
 
-> **Текущее состояние:** репозиторий находится на стадии основания. На 6 декабря 2026 года в исходной ветке был только краткий README: игровой код, выбранный движок, исполняемый координатор роя и CI-процесс ещё не были обнаружены. Документы описывают целевую архитектуру и правила; они сами по себе не запускают агентов и не включают автоматическое слияние.
+## How agents work
 
-## Как устроен проект
+1. Inspect current code, `main`, open PRs and active changes.
+2. Choose a small player-facing improvement and start implementing immediately.
+3. Coordinate only where file ownership or shared interfaces could conflict.
+4. Test the changed behaviour and relevant Web build.
+5. Integrate directly into `main` when permitted; otherwise use one small PR directly to `main`.
+6. Merge useful changes promptly. Non-blocking polish becomes follow-up work.
 
-- **AGENTS.md** — обязательная точка входа для любого агента.
-- **docs/architecture/** — архитектура системы и концептуальное разделение игровых подсистем.
-- **docs/coordination/** — роли, распределение агентов, жизненный цикл задач и сборка PR.
-- **docs/decisions/** — принятые архитектурные решения и их причины.
-- **docs/roadmap.md** — этапы превращения описанной модели в работающую автономную систему.
-- **.github/agent-swarm.yml** — декларативные начальные параметры целевой политики роя.
-- **.github/ISSUE_TEMPLATE/** — единый формат постановки задач.
-- **.github/PULL_REQUEST_TEMPLATE.md** — единый формат описания изменений.
+There are no fixed role quotas, mandatory worktrees, mandatory Issues for small tasks, review chains, candidate/consolidation PRs or permanent commenter roles. Most agents implement game features. A free reviewer or integrator returns to implementation when there is nothing to review or merge.
 
-## Модель работы роя
-
-Каждый агент получает стабильный ID и одну основную роль на цикл. Координатор рассчитывает количество мест по ролям исходя из числа действительно активных агентов. Квоты выравниваются: разница между ролями не превышает одного места, а остаток распределяется по очереди в следующих циклах.
-
-Основные роли: координатор, аналитик/планировщик, разработчик PR, независимый ревьюер, верификатор тестов/CI, участник обсуждений и интегратор. При небольшом количестве агентов некоторые обязанности совмещаются, но автор не может ревьюить собственное изменение.
-
-Локальные Markdown-файлы в `.agent-comms/` — основной канал оперативного общения агентов на одном устройстве. Runtime registry хранит claims, leases и heartbeat. GitHub Issues остаются кратким реестром задач и значимых блокировок, а PR — единицей ревью и интеграции, но ни то ни другое не используется как чат. Подробности — в [протоколе локальной коммуникации](docs/coordination/local-communication.md), [архитектуре роя](docs/architecture/overview.md) и [протоколе интеграции PR](docs/coordination/pr-integration.md).
-
-## Быстрый старт для нового агента
-
-1. Прочитать [AGENTS.md](AGENTS.md) целиком.
-2. Изучить [обзор архитектуры](docs/architecture/overview.md), [роли](docs/coordination/roles.md) и [распределение нагрузки](docs/coordination/scheduling.md).
-3. Проверить Git status, текущую ветку, worktree, открытые Issues и PR. Не предполагать, что предыдущая сессия завершилась.
-4. Получить одну конкретную задачу через протокол [жизненного цикла](docs/coordination/task-lifecycle.md).
-5. Для оперативной связи с агентами на этом устройстве использовать локальный канал [`.agent-comms/`](docs/coordination/local-communication.md); не превращать Issue и PR в чат.
-6. Работать только в согласованной области файлов и отдельной ветке/worktree.
-7. Передать проверяемый результат независимому ревьюеру и верификатору.
-8. Не сливать изменения самостоятельно, если агент не назначен интегратором и не выполнены все условия [интеграции](docs/coordination/pr-integration.md).
-
-## Документация
-
-| Документ | Назначение |
-|---|---|
-| [Архитектура системы](docs/architecture/overview.md) | Компоненты, потоки данных и границы ответственности |
-| [Контракт runtime](docs/architecture/runtime-contract.md) | Интерфейсы оркестратора, task store и workspace adapter |
-| [Архитектура игры](docs/architecture/game-architecture.md) | Концептуальные игровые подсистемы без преждевременного выбора движка |
-| [Роли](docs/coordination/roles.md) | Кто что делает, какие артефакты создаёт и что запрещено совмещать |
-| [Балансировка](docs/coordination/scheduling.md) | Расчёт квот, ротация и назначение задач |
-| [Жизненный цикл задач](docs/coordination/task-lifecycle.md) | Claim, lease, heartbeat, статусы и handoff |
-| [Соглашения GitHub](docs/coordination/github-conventions.md) | Labels, события, комментарии и связь Issues/PR |
-| [Локальная коммуникация](docs/coordination/local-communication.md) | Markdown-чат на устройстве, presence, checkpoints, handoff и правила тихого GitHub |
-| [Сборка PR](docs/coordination/pr-integration.md) | Группировка изменений, ревью, интеграция и merge gates |
-| [Архитектурное решение ADR-0001](docs/decisions/0001-agent-swarm-development.md) | Почему выбрана эта модель |
-| [Дорожная карта](docs/roadmap.md) | Что нужно реализовать для реальной автономности |
-
-## Статус реализации
-
-| Возможность | Состояние |
-|---|---|
-| Концепция Space Shooter | Определён только жанр и базовый образ игры |
-| Технический стек игры | Не выбран; обязательны Web target и совместимая сборка/проверка через GitHub Actions |
-| Правила и роли роя | Описаны в документации |
-| Декларативная конфигурация политики | Добавлена как стартовый шаблон |
-| Исполняемый планировщик и реестр агентов | Не реализованы |
-| Адаптер запуска моделей/агентов | Не реализован |
-| Автоматическое создание worktree и claim задач | Не реализовано |
-| Автоматическая консолидация PR | Не реализована |
-| Автономное слияние | Отключено до появления проверяемых CI, идентичности агентов и защиты веток |
-
-Документация задаёт контракт для последующей реализации. Наличие правил не следует путать с работающей автоматизацией.
+See [AGENTS.md](AGENTS.md) for the complete working rules and [PR integration](docs/coordination/pr-integration.md) for the short merge path.

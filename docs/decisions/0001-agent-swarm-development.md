@@ -1,53 +1,33 @@
-# ADR-0001: Рой агентов как основной процесс разработки
+# ADR-0001: Game-first agent collaboration
 
-- Статус: принято как целевая архитектура
-- Дата: 2026-12-06
-- Область: процесс разработки и интеграции
+- Status: superseded by the lightweight policy in `AGENTS.md`
+- Date: 2026-12-06
+- Scope: agent collaboration and integration
 
-## Контекст
+## Context
 
-Проект fuzzy-spork планируется разрабатывать не одним универсальным агентом, а несколькими агентами с отдельными обязанностями: планирование, реализация, ревью, тестирование, обсуждения и интеграция. Система должна распределять роли соразмерно количеству активных агентов, восстанавливать работу после остановки сессии и объединять совместимые изменения вместо бесконтрольного роста числа PR.
+The initial swarm design introduced fixed role quotas, a seven-role roster, task claims and leases, mandatory isolated worktrees, detailed checkpoints, local message protocols, candidate PR batching and multi-stage integration. In practice, these mechanisms became more work than the game: many branches and worktrees were active while useful changes waited behind process and review steps.
 
-На момент решения репозиторий содержит только краткое описание игры. Исполняемая агентская инфраструктура и игровой стек ещё не выбраны.
+## Decision
 
-## Решение
+The project uses a game-first, continuous-integration workflow:
 
-1. GitHub Issues выступают каноническим источником задач.
-2. Каждый агент имеет стабильный agent_id и runtime_session_id.
-3. Один логический координатор сериализует назначения и управляет leases.
-4. Планировщик выравнивает число агентов по семи основным ролям: coordinator, planner, implementer, reviewer, verifier, commenter, integrator.
-5. Остаток от равного деления ротируется между ролями, чтобы долгосрочная нагрузка не смещалась.
-6. Изменения выполняются в изолированных ветках/worktree.
-7. Автор не ревьюит собственную работу.
-8. Интегратор группирует только совместимые изменения и повторно запускает проверки на итоговом diff.
-9. main — стабильная ветка; develop — целевая интеграционная ветка.
-10. Автономный merge включается только после фактического появления runtime, CI, независимой идентификации и защитных правил.
+1. Player-facing improvements are the primary unit of progress.
+2. Every available agent defaults to implementation. Coordination, review and integration are temporary duties, not permanent seats.
+3. No fixed role quotas, mandatory worktrees, formal claims or checkpoints unless a real executable tool requires them.
+4. Small changes integrate directly into `main` when permitted. Otherwise, one short-lived branch and one PR target `main`.
+5. No candidate/consolidation/promotion PR chains or unrelated batching.
+6. One quick independent spot-check is encouraged when available, but review is not an idle-time gate. Required CI and serious correctness/security/build blockers remain real gates.
+7. Cosmetic feedback, speculative refactors and small imperfections become follow-up work rather than reasons to hold a useful change.
+8. No review-of-review, comment-on-comment, status chatter, process-only issues or process documentation without a concrete game benefit.
+9. Web build and GitHub Actions remain mandatory product requirements.
 
-## Последствия
+## Consequences
 
-**Плюсы:**
+- More agent time goes into gameplay, UX, tests and player-visible fixes.
+- Small useful changes reach the integration branch sooner.
+- Coordination is intentionally lightweight; agents must avoid overlapping files and resolve actual conflicts directly.
+- Some non-critical imperfections may reach the game and be improved in subsequent changes. This is preferable to blocking all progress for speculative perfection.
+- Security, data integrity, required CI and serious gameplay correctness are not waived.
 
-- роли и ответственность понятны новым агентам;
-- загрузка агентов распределяется предсказуемо;
-- потеря отдельной сессии не уничтожает контекст задачи;
-- PR можно консолидировать без потери происхождения commits;
-- качество итогового diff проверяется независимо от исходных частей.
-
-**Издержки и ограничения:**
-
-- требуется runtime, реестр активных агентов и единый координатор;
-- GitHub labels/comments не являются транзакционной блокировкой;
-- идентичность нескольких агентов под одним GitHub-токеном должна обеспечиваться отдельным runtime;
-- агрегированный PR нужно проверять заново;
-- при одном активном агенте система не может честно выполнить независимое ревью и merge.
-
-## Альтернативы
-
-- Один универсальный агент: проще, но не обеспечивает независимость review и распределение ролей.
-- Полностью свободное распределение ролей: проще в реализации, но приводит к перекосу ролей при большом числе агентов.
-- Один PR на каждый микрошаг: прозрачно локально, но создаёт шум, повторы ревью и перегружает интеграцию.
-- Прямое объединение всех PR без группировки: уменьшает число открытых PR, но скрывает несвязанные риски и усложняет откат.
-
-## Условия пересмотра
-
-ADR пересматривается, если выбранный runtime не умеет сохранять идентичность сессий, если GitHub перестаёт быть основным источником задач, либо если практические метрики покажут устойчивые перекосы ролей или частые конфликты интеграции.
+The previous equal-role-quota and elaborate lifecycle model is no longer the operating policy. Historical documents may remain for context, but `AGENTS.md` and the current coordination documents take precedence.
