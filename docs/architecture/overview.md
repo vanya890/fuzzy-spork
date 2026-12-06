@@ -4,7 +4,7 @@
 
 The repository's primary system is the Space Shooter itself. The architecture should make gameplay easy to change, test and extend without introducing framework layers that do not solve a current problem.
 
-Keep the runtime independent from agent tooling. The game must run in a modern browser and be built/tested through GitHub Actions.
+The game must run in a modern browser and be built/tested through GitHub Actions.
 
 ## Suggested game boundaries
 
@@ -28,7 +28,3 @@ Design around the player experience:
 - A run has a clear start, escalating middle, satisfying end and fast restart.
 - The interface works at the intended browser sizes.
 - Performance is measured in representative gameplay, not guessed from architecture diagrams.
-
-## Collaboration
-
-Agents work on non-overlapping player-facing slices and coordinate shared interfaces only when needed. The collaboration rules are in the root `AGENTS.md`. There is no required runtime orchestrator, role scheduler, lease service or worktree manager in the game architecture.
