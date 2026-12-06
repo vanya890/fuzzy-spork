@@ -1,0 +1,36 @@
+name: Role quota tests
+
+on:
+  pull_request:
+    paths:
+      - "src/agent-swarm/scheduling/**"
+      - "tests/role-quotas.test.mjs"
+      - ".github/workflows/role-quota-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "src/agent-swarm/scheduling/**"
+      - "tests/role-quotas.test.mjs"
+      - ".github/workflows/role-quota-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  role-quota-tests:
+    name: Node.js ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+      - name: Run role quota tests
+        run: node --test tests/role-quotas.test.mjs
