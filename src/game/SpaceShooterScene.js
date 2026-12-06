@@ -15,6 +15,14 @@ import {
 import { createAudioBus } from "./audio.mjs";
 import { createTouchControls } from "./touch-controls.js";
 import { createBestScoreStore } from "./best-score.js";
+import {
+  BOSS_TELEGRAPH_MS,
+  regularSpawnCount,
+  maxActiveEnemies,
+  nextBossWaveAfter,
+  createBossState,
+  applyBossDamage
+} from "./boss-progression.js";
 
 const WIDTH = 960;
 const HEIGHT = 640;
@@ -35,6 +43,10 @@ export class SpaceShooterScene extends Phaser.Scene {
     this.lastShotAt = 0;
     this.lastSpawnAt = 0;
     this.invulnerableUntil = 0;
+    this.lastBossWave = 0;
+    this.bossState = null;
+    this.bossEntity = null;
+    this.bossTelegraphUntil = 0;
     this.audio = createAudioBus();
   }
 
@@ -81,6 +93,21 @@ export class SpaceShooterScene extends Phaser.Scene {
       fontSize: "11px",
       color: "#8ba6b7"
     }).setOrigin(1, 0).setDepth(20);
+
+    this.bossLabel = this.add.text(WIDTH / 2, 58, "", {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "12px",
+      color: "#ff8a9a",
+      fontStyle: "bold"
+    }).setOrigin(0.5, 0).setDepth(20).setVisible(false);
+    this.bossHealthBarBack = this.add.rectangle(40, 82, WIDTH - 80, 8, 0x263344)
+      .setOrigin(0, 0.5)
+      .setDepth(19)
+      .setVisible(false);
+    this.bossHealthBar = this.add.rectangle(40, 82, WIDTH - 80, 8, 0xff4757)
+      .setOrigin(0, 0.5)
+      .setDepth(20)
+      .setVisible(false);
 
     this.cursors = this.input.keyboard.createCursorKeys();
     this.keys = this.input.keyboard.addKeys("W,A,S,D,SPACE,M");
@@ -175,6 +202,11 @@ export class SpaceShooterScene extends Phaser.Scene {
     this.lastShotAt = 0;
     this.lastSpawnAt = this.time.now;
     this.invulnerableUntil = 0;
+    this.lastBossWave = 0;
+    this.bossState = null;
+    this.bossEntity = null;
+    this.bossTelegraphUntil = 0;
+    this.setBossUiVisible(false);
     this.player.setPosition(WIDTH / 2, HEIGHT - 92).setVisible(true).setAlpha(1);
     this.updateHud();
   }
@@ -183,6 +215,10 @@ export class SpaceShooterScene extends Phaser.Scene {
     for (const entity of [...this.bullets, ...this.enemies]) entity.destroy();
     this.bullets = [];
     this.enemies = [];
+    this.bossState = null;
+    this.bossEntity = null;
+    this.bossTelegraphUntil = 0;
+    this.setBossUiVisible(false);
   }
 
   update(time, delta) {
@@ -219,18 +255,19 @@ export class SpaceShooterScene extends Phaser.Scene {
       moveY /= length;
     }
     this.player.x = clamp(this.player.x + moveX * PLAYER_SPEED * seconds, 24, WIDTH - 24);
-    this.player.y = clamp(this.player.y + moveY * PLAYER_SPEED * seconds, 90, HEIGHT - 30);
+    this.player.y = clamp(this.player.y + moveY * PLAYER_SPEED * seconds, 110, HEIGHT - 30);
 
     if ((this.keys.SPACE.isDown || this.touchControls.isFiring()) && time - this.lastShotAt >= 210) {
       this.fireBullet(time);
     }
 
-    if (time - this.lastSpawnAt >= spawnIntervalForWave(this.wave)) {
-      this.spawnEnemy();
+    this.updateBossEncounter(time);
+    if (!this.bossState && time - this.lastSpawnAt >= spawnIntervalForWave(this.wave)) {
+      this.spawnEnemyBatch();
       this.lastSpawnAt = time;
     }
 
-    this.updateBullets(seconds);
+    this.updateBullets(seconds, time);
     this.updateEnemies(seconds, time);
   }
 
@@ -241,6 +278,112 @@ export class SpaceShooterScene extends Phaser.Scene {
     this.bullets.push(bullet);
     this.lastShotAt = time;
     this.audio.laser();
+  }
+
+  setBossUiVisible(visible) {
+    this.bossLabel?.setVisible(visible);
+    this.bossHealthBarBack?.setVisible(visible);
+    this.bossHealthBar?.setVisible(visible);
+  }
+
+  setBossHealthVisible(visible) {
+    this.bossHealthBarBack.setVisible(visible);
+    this.bossHealthBar.setVisible(visible);
+  }
+
+  clearWaveEntities() {
+    for (const entity of [...this.bullets, ...this.enemies]) entity.destroy();
+    this.bullets.length = 0;
+    this.enemies.length = 0;
+    this.bossEntity = null;
+  }
+
+  updateBossEncounter(time) {
+    if (!this.bossState) {
+      const scheduledWave = nextBossWaveAfter(this.lastBossWave);
+      if (this.wave >= scheduledWave) {
+        this.lastBossWave = scheduledWave;
+        this.bossState = createBossState(scheduledWave);
+        this.bossTelegraphUntil = time + BOSS_TELEGRAPH_MS;
+        this.clearWaveEntities();
+        this.bossLabel
+          .setText("BOSS INCOMING · WAVE " + String(scheduledWave).padStart(2, "0"))
+          .setAlpha(1)
+          .setVisible(true);
+        this.setBossHealthVisible(false);
+        this.lastSpawnAt = time;
+        return;
+      }
+    }
+
+    if (this.bossState && !this.bossEntity) {
+      if (time >= this.bossTelegraphUntil) {
+        this.spawnBoss();
+      } else {
+        this.bossLabel.setAlpha(Math.sin(time * 0.02) > 0 ? 1 : 0.35);
+      }
+    }
+  }
+
+  spawnBoss() {
+    if (!this.bossState || this.bossEntity) return;
+    const boss = this.add.rectangle(WIDTH / 2, 112, 72, 48, 0xff4757)
+      .setStrokeStyle(3, 0xff8a9a)
+      .setDepth(7);
+    boss.archetype = "boss";
+    boss.radius = 34;
+    boss.health = this.bossState.hp;
+    boss.scoreValue = this.bossState.score;
+    boss.speed = 0;
+    boss.drift = 0;
+    boss.baseFill = 0xff4757;
+    boss.baseStroke = 0xff8a9a;
+    boss.flashUntil = 0;
+    this.bossEntity = boss;
+    this.enemies.push(boss);
+    this.bossTelegraphUntil = 0;
+    this.updateBossHud();
+  }
+
+  updateBossHud() {
+    if (!this.bossState) {
+      this.setBossUiVisible(false);
+      return;
+    }
+    this.bossLabel
+      .setText(
+        "BOSS · WAVE " +
+        String(this.bossState.wave).padStart(2, "0") +
+        " · HP " +
+        this.bossState.hp +
+        "/" +
+        this.bossState.maxHp
+      )
+      .setAlpha(1)
+      .setVisible(true);
+    this.bossHealthBar.width = (WIDTH - 80) * (this.bossState.hp / this.bossState.maxHp);
+    this.setBossHealthVisible(true);
+  }
+
+  spawnEnemyBatch() {
+    const capacity = maxActiveEnemies(this.wave) - this.enemies.length;
+    const count = Math.min(regularSpawnCount(this.wave), Math.max(0, capacity));
+    for (let index = 0; index < count; index += 1) {
+      this.spawnEnemy();
+    }
+  }
+
+  awardScore(points) {
+    this.score += points;
+    this.bestScore = this.bestScoreStore.save(this.score);
+    this.wave = waveForScore(this.score);
+    this.updateHud();
+  }
+
+  flashEnemy(enemy, time) {
+    enemy.setFillStyle(0xffffff);
+    enemy.setStrokeStyle(2, 0xffffff);
+    enemy.flashUntil = time + 90;
   }
 
   spawnEnemy() {
@@ -263,17 +406,20 @@ export class SpaceShooterScene extends Phaser.Scene {
     enemy.radius = archetype.radius;
     enemy.health = archetype.health;
     enemy.scoreValue = archetype.score;
-    enemy.speed = baseSpeed * archetype.speedMultiplier;
+    enemy.speed = Math.min(260, baseSpeed * archetype.speedMultiplier);
     enemy.drift = Phaser.Math.FloatBetween(-42, 42);
     enemy.archetype = archetypeName;
     enemy.spawnX = x;
     enemy.spawnTime = this.time.now;
     enemy.zigzagPhase = Phaser.Math.FloatBetween(0, Math.PI * 2);
+    enemy.baseFill = archetype.tint === 0xffffff ? 0xff6384 : archetype.tint;
+    enemy.baseStroke = archetype.tint === 0xffffff ? 0xffc0d0 : archetype.tint;
+    enemy.flashUntil = 0;
 
     this.enemies.push(enemy);
   }
 
-  updateBullets(seconds) {
+  updateBullets(seconds, time) {
     for (let index = this.bullets.length - 1; index >= 0; index -= 1) {
       const bullet = this.bullets[index];
       bullet.y -= 560 * seconds;
@@ -285,17 +431,37 @@ export class SpaceShooterScene extends Phaser.Scene {
           continue;
         }
 
-        const hitResult = applyEnemyDamage(enemy.health);
-        enemy.health = hitResult.health;
-        if (hitResult.destroyed) {
-          enemy.destroy();
-          this.enemies.splice(enemyIndex, 1);
-          this.audio.explosion();
-          this.score += enemy.scoreValue;
-          this.bestScore = this.bestScoreStore.save(this.score);
-          this.wave = waveForScore(this.score);
-          this.updateHud();
+        if (enemy.archetype === "boss") {
+          const result = applyBossDamage(this.bossState, 1);
+          this.bossState = result.state;
+          enemy.health = this.bossState.hp;
+          if (result.defeated) {
+            enemy.destroy();
+            this.enemies.splice(enemyIndex, 1);
+            this.bossEntity = null;
+            this.bossState = null;
+            this.bossTelegraphUntil = 0;
+            this.setBossUiVisible(false);
+            this.audio.explosion();
+            this.awardScore(result.state.score);
+            this.lastSpawnAt = time;
+          } else {
+            this.flashEnemy(enemy, time);
+            this.updateBossHud();
+          }
+        } else {
+          const hitResult = applyEnemyDamage(enemy.health);
+          enemy.health = hitResult.health;
+          if (hitResult.destroyed) {
+            enemy.destroy();
+            this.enemies.splice(enemyIndex, 1);
+            this.audio.explosion();
+            this.awardScore(enemy.scoreValue);
+          } else {
+            this.flashEnemy(enemy, time);
+          }
         }
+
         hit = true;
         break;
       }
@@ -310,26 +476,41 @@ export class SpaceShooterScene extends Phaser.Scene {
   updateEnemies(seconds, time) {
     for (let index = this.enemies.length - 1; index >= 0; index -= 1) {
       const enemy = this.enemies[index];
-      const elapsed = (time - enemy.spawnTime) / 1000;
-      enemy.x = enemyHorizontalPosition(
-        enemy.archetype,
-        enemy.spawnX,
-        enemy.x,
-        enemy.drift,
-        elapsed,
-        seconds,
-        enemy.zigzagPhase,
-        enemy.radius,
-        WIDTH - enemy.radius
-      );
-      enemy.y += enemy.speed * seconds;
+      if (enemy.flashUntil && time >= enemy.flashUntil) {
+        enemy.setFillStyle(enemy.baseFill);
+        enemy.setStrokeStyle(2, enemy.baseStroke);
+        enemy.flashUntil = 0;
+      }
+
+      if (enemy.archetype === "boss") {
+        enemy.x = WIDTH / 2 + Math.sin(time * 0.001) * 180;
+        enemy.y = 112 + Math.sin(time * 0.0018) * 12;
+      } else {
+        const elapsed = (time - enemy.spawnTime) / 1000;
+        enemy.x = enemyHorizontalPosition(
+          enemy.archetype,
+          enemy.spawnX,
+          enemy.x,
+          enemy.drift,
+          elapsed,
+          seconds,
+          enemy.zigzagPhase,
+          enemy.radius,
+          WIDTH - enemy.radius
+        );
+        enemy.y += enemy.speed * seconds;
+      }
 
       if (
         time >= this.invulnerableUntil &&
         circlesOverlap(this.player.x, this.player.y, this.playerRadius, enemy.x, enemy.y, enemy.radius)
       ) {
-        enemy.destroy();
-        this.enemies.splice(index, 1);
+        if (enemy.archetype !== "boss") {
+          enemy.destroy();
+          this.enemies.splice(index, 1);
+        } else {
+          this.flashEnemy(enemy, time);
+        }
         this.lives -= 1;
         this.audio.damage();
         this.invulnerableUntil = time + 950;
@@ -338,7 +519,7 @@ export class SpaceShooterScene extends Phaser.Scene {
           this.endGame();
           return;
         }
-      } else if (enemy.y > HEIGHT + 28) {
+      } else if (enemy.archetype !== "boss" && enemy.y > HEIGHT + 28) {
         enemy.destroy();
         this.enemies.splice(index, 1);
       }
