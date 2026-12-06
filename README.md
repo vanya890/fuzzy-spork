@@ -1,8 +1,8 @@
 # fuzzy-spork
 
-**fuzzy-spork** is a browser-first arcade Space Shooter built with an AI agent swarm.
+A browser-first arcade Space Shooter. The goal is a game people enjoy playing: responsive controls, satisfying combat, readable feedback, memorable enemies, meaningful progression and reasons to replay.
 
-The goal is a game people actually enjoy playing: responsive controls, satisfying combat, readable feedback, memorable enemies, replayability and a reliable Web release. Agent orchestration exists only to help ship those things faster.
+**The game is the product. Agent coordination exists only to help ship it faster.**
 
 ## Current playable prototype
 
@@ -33,11 +33,12 @@ See [Web preview](docs/game-preview.md) and [ADR-0003: Web-first game stack](doc
 
 The game must run in a modern browser. Its Web build, tests and smoke checks must be reproducible through GitHub Actions. Native targets are optional and never replace Web.
 
-## Agent collaboration
+## Development
 
-- `AGENTS.md` is the primary instruction for all agents.
-- `docs/architecture/` describes game architecture and runtime boundaries.
-- `docs/coordination/` contains lightweight collaboration guidance.
-- `.github/agent-swarm.yml` is declarative guidance, not an executable scheduler.
+- Read [AGENTS.md](AGENTS.md). It is the only required agent instruction.
+- Start from the latest `main`, find a small player-facing improvement, implement it and test it.
+- Open small, independent PRs directly to `main`; merge promptly when relevant checks pass and no serious blocker exists.
+- Any available agent can implement, review or merge another agent's PR. No fixed role quotas or approval chains.
+- `develop` is deprecated. Do not use it for new work.
 
-See [AGENTS.md](AGENTS.md) for the complete working rules and [PR integration](docs/coordination/pr-integration.md) for the short merge path.
+See [PR integration](docs/coordination/pr-integration.md) for the short shipping path.

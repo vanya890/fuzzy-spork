@@ -1,14 +1,11 @@
 ## Player-facing result
 
-What changed, and how does it make the game better?
+What gets better for the player?
 
 ## Checks
 
-- Tests/build actually run:
-- Result:
-- Known non-blocking follow-ups:
+What tests/build/smoke checks actually ran?
 
-## Notes
+## Follow-up (optional)
 
-- Related issue (optional):
-- Risk/blocker (only if real):
+Non-blocking polish or known limitations.

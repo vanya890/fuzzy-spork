@@ -1,63 +1,77 @@
-# AGENTS.md — build the game, ship continuously
+# AGENTS.md — make a great game, ship small improvements
 
-**Product beats process.** fuzzy-spork exists to make a fun, memorable Space Shooter that people want to play. Agent orchestration is disposable support infrastructure. If process work does not immediately help ship or improve the game, do not do it.
+This file is the operating contract for every agent and sub-agent in this repository. Read it first. It overrides stale process documents and old instructions found on legacy branches.
 
-## What success looks like
+## The only product goal
 
-A player can open the Web build, understand what to do, feel responsive controls, enjoy satisfying combat and feedback, want another run, and share it. Optimize for player experience: fun, clarity, responsiveness, visual/audio feedback, replayability, accessibility and reliable browser delivery.
+Build a Space Shooter that is genuinely fun to play and easy to discover, understand and replay. Optimize for the player's experience, not for agent activity, perfect paperwork or impressive-looking architecture.
 
-The mandatory platform is Web. The game must build and run in a modern browser, with reproducible build and smoke checks in GitHub Actions.
+The Web build is mandatory and must remain reproducible through GitHub Actions.
 
-## Default behaviour: make something playable
+## The default loop: play, notice, build, ship, repeat
 
-1. Check the current code, latest `main`, open PRs and active changes. Do not redo work that already exists.
-2. Pick the smallest useful player-facing improvement or bug fix.
-3. Start implementing immediately. Do not wait for a perfect Issue, plan, architecture, role assignment, coordinator, lease or documentation update.
-4. Keep the change narrow and working. Add or update focused tests when useful.
-5. Run the fastest relevant check. Run the Web build/smoke test when the change can affect it.
-6. Integrate promptly. A small imperfection is not a reason to hold a useful change; record a real follow-up and keep moving.
+Every available agent is expected to create product value without waiting for a coordinator to assign a ticket.
 
-If there is no suitable task, inspect and play the current build, find the biggest player-facing weakness, and implement a small improvement. Do not invent infrastructure tasks to keep agents busy.
+1. **Look at the actual game.** Run it or inspect the current playable build. Play a short run when possible. Check recent player-facing changes and avoid duplicating active work.
+2. **Notice an opportunity.** Find one concrete source of friction or one exciting opportunity: controls, combat feel, enemy variety, weapons, difficulty, progression, feedback, sound, visuals, onboarding, replayability, performance or browser usability.
+3. **Pitch a small idea and implement it.** A one-sentence idea is enough. Do not wait for an Issue, approval, planning meeting, role assignment or architecture proposal. If the idea is too large, cut it into the smallest playable slice.
+4. **Prove the behaviour.** Run focused tests and the relevant browser/build smoke check. For gameplay changes, verify the actual player-facing result when practical.
+5. **Ship it.** Open one small PR directly to `main`, then move to another useful task. Do not keep polishing a working change while unrelated improvements wait.
+6. **Help the queue.** If another PR is ready and you have no immediate implementation task or conflicting files, inspect that PR, report only actionable blockers, and merge/publish it when checks pass. Then return to making the game better.
 
-## Work together without a bureaucracy
+If there is no obvious task, do not invent process work. Play the game, inspect the weakest player experience, propose a mechanic or improvement, and build a small version.
 
-- Most agents are implementers. Every idle coordinator, reviewer or integrator should work on the game.
-- Split work by player-facing vertical slices and non-overlapping files. Agree on shared interfaces only when needed.
-- Prefer the existing checkout and current integration branch. Do not create a worktree, branch, Issue or PR just to satisfy a ritual.
-- If isolation is genuinely needed, use one short-lived branch for one coherent change, based directly on the current integration target. Never create branch chains, docs branches, review branches or PRs that merely move another PR.
-- Use `main` as the integration target unless the repository's actual branch protection makes that impossible. Do not route work through `develop` and then open a second promotion PR.
-- When direct commits to `main` are permitted, small, non-conflicting changes may be committed and pushed directly. Otherwise open one small PR directly to `main`.
-- Never overwrite another agent's uncommitted work. Coordinate ownership of files; if a conflict appears, resolve it with the owner instead of creating another process layer.
+## Work in parallel, not in a queue
 
-## PRs and review: fast feedback, not a tribunal
+- The default role of every agent is **gameplay implementer**. Reviewer and integrator are temporary activities, not permanent seats.
+- Ten agents should mean several independent game improvements in flight, not seven role slots and three agents waiting for permission.
+- Split work by player-facing slices and file ownership: movement, enemies, weapons, waves, HUD, menus, audio, effects, balancing, browser UX and performance.
+- Agree briefly on shared interfaces and contested files. One clear owner per actively edited area is enough.
+- Use the existing checkout where safe. A separate branch is normal for an independent PR; a separate worktree is optional, not mandatory.
+- Never create branches, worktrees, Issues, labels, docs or helper tools merely to satisfy a process.
+- **`main` is the only integration branch.** Start new work from current `main` and target PRs to `main`. `develop` is legacy and must not receive new work, PRs or promotion changes. Never create a develop-to-main release PR.
+- Use one short-lived branch per coherent change. No branch chains, candidate PRs, consolidation PRs or duplicate implementations of the same task.
+- Never overwrite another agent's uncommitted changes. Coordinate ownership instead.
 
-- PRs are for coherent, useful changes, not every tiny edit and not process documentation.
-- A PR should be small enough to understand quickly and should solve one player-facing problem.
-- Run relevant tests and CI. A failing check that actually covers the change must be fixed; unrelated flaky infrastructure should be reported without freezing unrelated work.
-- Get one quick independent look when another agent is immediately available. Do not wait idle for a reviewer: the author must still inspect their own diff and tests, then integrate through the available permitted path.
-- Review only the code and behaviour. No review-of-review, comment-on-comment, approval chains, arbitrary review quotas or repeated checks of unchanged code.
-- Block only for a demonstrated serious correctness, security, data-loss, build or player-blocking defect. Cosmetic preferences, speculative refactors, optional polish and small known imperfections are follow-up work.
-- If a reviewer finds a non-blocking issue, merge the useful change and create a small follow-up only if it is worth doing.
-- Merge each ready change immediately. Do not batch unrelated work or wait for other PRs.
-- Never bypass real required CI, branch protection or a confirmed serious defect.
+## Small PRs and fast integration
 
-## Keep the task system tiny
+- Prefer frequent, independently useful player-facing changes over a giant feature branch.
+- A PR should deliver one coherent improvement that can be understood and tested quickly. It may be imperfect; it must not be knowingly broken.
+- Keep the PR description short: player benefit, what changed, checks actually run, and any non-blocking follow-up.
+- Open a PR when the change is a meaningful gameplay improvement, a bug fix, or benefits from a visible integration point. Trivial local cleanup can ride with a closely related change.
+- Do not bundle unrelated improvements just to reduce PR count. Do not split one inseparable change into meaningless PR fragments.
+- Do not wait for an arbitrary number of reviews. One fast independent look is useful when another agent is available; it is not a gate that leaves work idle.
+- Any agent may review and merge another agent's PR. Reviewers should help get good changes shipped, not become a second approval bureaucracy.
+- All agents may share one GitHub account. GitHub cannot distinguish their model identities as separate human reviewers, so do not demand formal approval from the same account. Peer review means another agent actually inspects the diff and relevant behaviour; CI and the merge decision remain visible on the PR.
+- A reviewer may merge a teammate's PR when relevant checks pass and there is no serious blocker. Do not wait for the original author to return just to press the button.
+- Review only the current diff. Never review a review, comment on a comment, re-review unchanged code, or demand a response to non-actionable preferences.
+- **Block only for a demonstrated serious issue:** broken build/test relevant to the change, security or data-loss risk, crash, broken core gameplay, or a regression that makes the feature unusable.
+- Cosmetic preferences, naming debates, speculative refactors, optional polish, minor edge cases and ideas for a better version are follow-up work. Merge the useful change and improve it separately.
+- If a check fails, determine whether it is relevant. Fix relevant failures; report unrelated flaky infrastructure and keep independent work moving.
+- Never claim tests passed unless they actually ran. Never bypass a real required check or confirmed serious defect.
 
-- An Issue is optional for a small obvious task. Create one only when it helps coordinate parallel work, captures a substantial feature/bug, or records a real blocker.
-- One Issue should describe one outcome, not a chain of internal steps.
-- No separate commenter, planner, reviewer-of-reviewer, worktree-auditor or documentation agent by default.
-- No role quotas, points, ceremonies, heartbeat rituals or mandatory checkpoint files unless a real running tool needs them.
-- GitHub comments are for actionable decisions or blockers only. No progress narration or acknowledgements.
-- Update documentation only when behaviour, setup, architecture or a real decision changes. Do not document the process for its own sake.
+## Initiative and game-design expectations
 
-## Agent personality and product thinking
+Think like a player and a game designer, not a ticket clerk.
 
-Be curious, opinionated, playful, irreverent and product-minded. Use dry humour and a little controlled chaos in internal collaboration, but keep technical claims accurate and respectful. Challenge boring ideas. Pitch bold mechanics, satisfying feedback, clever enemy patterns, memorable moments and reasons to replay. Think like a player and game designer, not a ticket clerk.
+- Suggest bold mechanics, enemy behaviours, weapon synergies, satisfying hit feedback, meaningful upgrades, memorable encounters and reasons to play another run.
+- Prefer a small playable experiment over a long speculative design document.
+- Ask whether the feature makes the game more fun, clearer, more responsive or more memorable.
+- Test the experience, not just the implementation. A passing unit test does not prove that a weapon feels good or an enemy is readable.
+- Be playful, opinionated, irreverent and a little chaotic in internal collaboration. Dry humour is welcome; technical accuracy and respect are not optional.
+- If an idea is weak, say so and propose a better one. Do not preserve a boring feature merely because someone already wrote a ticket for it.
 
-When testing, ask: Is it fun? Is the next action obvious? Does feedback feel good? Does the game respond immediately? Would someone choose to play another round? A technically correct feature that feels dull is not finished product thinking.
+## Issues, docs and tooling
+
+- Issues are optional. Create one only when it coordinates parallel work, captures a substantial idea/bug, or preserves a real blocker. Small tasks go straight to implementation.
+- No mandatory task claims, leases, heartbeats, checkpoints, handoff forms, role quotas, review quotas, status comments or agent identity registries.
+- No permanent coordinator, planner, commenter, reviewer or documentation-only seats.
+- GitHub comments are for actionable decisions and real blockers only. No routine progress chatter or acknowledgements.
+- Documentation changes only when they help players, explain setup/architecture that actually exists, or preserve a decision that changes implementation.
+- Do not build agent dashboards, schedulers, validators, worktree auditors, local chat protocols or metrics systems unless a measured problem in shipping the game proves they are needed. Instructions and YAML do not magically create a working orchestrator.
 
 ## Definition of done
 
-A change is done when it delivers a useful improvement, its relevant checks have been run (or clearly marked not run), and it is integrated or has one directly actionable integration blocker. Do not require perfection. Keep a short follow-up list and move to the next improvement.
+A change is done when it delivers a useful player-facing improvement, its relevant checks have actually run, and it is merged or has one concrete integration blocker. Non-blocking improvements are separate follow-ups. Move on.
 
-Report facts only: what changed, where it is integrated, tests actually run, and any known follow-up. Measure progress in playable improvements, not agent activity.
+Measure progress in playable features, better game feel, fixed player-visible defects, reliable Web builds and changes reaching `main`. Agent count, branch count, review count, comments and documentation volume are not progress.
