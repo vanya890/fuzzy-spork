@@ -1,0 +1,39 @@
+name: Worktree audit tests
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/worktree-audit.yml"
+      - "scripts/coordination/audit_worktrees.py"
+      - "tests/test_audit_worktrees.py"
+      - "docs/coordination/worktree-audit.md"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/worktree-audit.yml"
+      - "scripts/coordination/audit_worktrees.py"
+      - "tests/test_audit_worktrees.py"
+      - "docs/coordination/worktree-audit.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worktree-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -p "test_audit_worktrees.py" -v
+      - name: Compile source and tests
+        run: python -m py_compile scripts/coordination/audit_worktrees.py tests/test_audit_worktrees.py
