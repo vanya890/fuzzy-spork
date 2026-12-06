@@ -52,9 +52,17 @@ export function calculateRoleQuotas({
     throw new RangeError("tieBreakStart must be an integer index within roles");
   }
 
-  const unknownDebtRoles = Object.keys(fairnessDebt).filter((role) => !roles.includes(role));
+  const persistedDebtRoles = Object.keys(fairnessDebt);
+  const unknownDebtRoles = persistedDebtRoles.filter((role) => !roles.includes(role));
   if (unknownDebtRoles.length > 0) {
     throw new TypeError(`fairnessDebt contains unknown roles: ${unknownDebtRoles.join(", ")}`);
+  }
+
+  if (
+    persistedDebtRoles.length > 0
+    && roles.some((role) => !Object.hasOwn(fairnessDebt, role))
+  ) {
+    throw new TypeError("persisted fairnessDebt must contain an entry for every role");
   }
 
   const baseQuota = Math.floor(activeAgentCount / roleCount);
