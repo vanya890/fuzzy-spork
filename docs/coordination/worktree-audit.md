@@ -1,0 +1,24 @@
+# Read-only Git worktree audit
+
+The audit script reports the current local worktree inventory, detects multiple task worktrees whose branch names end in the `issue-N` suffix, and checks whether each accessible non-bare worktree is clean or dirty. It never mutates branches, worktrees, or repository state.
+
+## Run
+
+From any checkout of the repository:
+
+```powershell
+python scripts/coordination/audit_worktrees.py
+python scripts/coordination/audit_worktrees.py --json
+python scripts/coordination/audit_worktrees.py --repo "S:\Work\Git\fuzzy-spork" --json
+python -m unittest discover -s tests -p "test_audit_worktrees.py" -v
+```
+
+Exit codes:
+
+- `0`: audit completed without duplicate Issue ownership or inspection errors. Dirty worktrees are reported but do not by themselves make the audit incomplete.
+- `1`: one or more Issues are represented by multiple local worktrees, or one or more worktrees could not be inspected.
+- `2`: the initial Git worktree-list invocation or porcelain parsing failed.
+
+GitHub Actions runs the unit tests and Python compile check on relevant pull requests and pushes to `main`.
+
+The script uses argument arrays and never invokes a shell. Bare worktrees are identified but not passed to `git status`. Unavailable paths and per-worktree status failures are reported explicitly. They are not proof that the corresponding task is safe to reclaim. A coordinator must still inspect the runtime session, branch, uncommitted changes, and latest checkpoint before any handoff.
