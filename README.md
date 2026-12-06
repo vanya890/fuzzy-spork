@@ -1,29 +1,19 @@
 # fuzzy-spork
 
-**fuzzy-spork** is a browser-first arcade Space Shooter built with an AI agent swarm.
+A browser-first arcade Space Shooter. The goal is a game people enjoy playing: responsive controls, satisfying combat, memorable enemies, meaningful progression and reasons to replay.
 
-The goal is a game people actually enjoy playing: responsive controls, satisfying combat, readable feedback, memorable enemies, replayability and a reliable Web release. Agent orchestration exists only to help ship those things faster.
+**The game is the product. Agent coordination exists only to help ship it faster.**
 
-## Platform requirement
+## Platform
 
-The game must run in a modern browser. Its Web build, tests and smoke checks must be reproducible through GitHub Actions. Native targets are optional and never replace Web.
+The game must run in a modern browser. Web builds, tests and smoke checks must be reproducible through GitHub Actions. Native targets are optional and never replace Web.
 
-## Current development
+## Development
 
-- `AGENTS.md` is the primary instruction for all agents.
-- `docs/architecture/` describes game architecture and runtime boundaries.
-- `docs/coordination/` contains lightweight collaboration guidance.
-- `.github/agent-swarm.yml` is declarative guidance, not an executable scheduler.
+- Read [AGENTS.md](AGENTS.md). It is the only required agent instruction.
+- Start from `main`, find a small player-facing improvement, implement it and test it.
+- Open small, independent PRs directly to `main`; merge promptly when relevant checks pass and no serious blocker exists.
+- Any available agent can implement, review or merge another agent's PR. No fixed role quotas or approval chains.
+- `develop` is deprecated. Do not use it for new work.
 
-## How agents work
-
-1. Inspect current code, `main`, open PRs and active changes.
-2. Choose a small player-facing improvement and start implementing immediately.
-3. Coordinate only where file ownership or shared interfaces could conflict.
-4. Test the changed behaviour and relevant Web build.
-5. Integrate directly into `main` when permitted; otherwise use one small PR directly to `main`.
-6. Merge useful changes promptly. Non-blocking polish becomes follow-up work.
-
-There are no fixed role quotas, mandatory worktrees, mandatory Issues for small tasks, review chains, candidate/consolidation PRs or permanent commenter roles. Most agents implement game features. A free reviewer or integrator returns to implementation when there is nothing to review or merge.
-
-See [AGENTS.md](AGENTS.md) for the complete working rules and [PR integration](docs/coordination/pr-integration.md) for the short merge path.
+See [PR integration](docs/coordination/pr-integration.md) for the short shipping path.

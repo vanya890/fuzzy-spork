@@ -1,34 +1,34 @@
-# Fast integration
+# Ship small changes quickly
 
-The purpose of integration is to get useful game improvements into players' hands. A PR is a delivery mechanism, not a ceremony.
+This is the only active coordination reference. The repository root `AGENTS.md` is authoritative.
 
-## Default path
+## The path
 
-1. Prefer a small, non-conflicting commit directly on `main` when repository permissions allow.
-2. If branch protection requires a PR, create one short-lived branch from current `main` and one PR targeting `main`.
-3. Keep the PR to one coherent improvement. Do not stack branches, create a candidate PR plus a consolidation PR, or route changes through `develop`.
-4. Run the smallest relevant tests, then required CI. Include a short description and actual test results.
-5. Merge as soon as required checks pass and there is no demonstrated serious blocker. Delete the temporary branch after successful integration when safe.
+1. Start from the latest `main`.
+2. Implement one independently useful player-facing improvement on one short-lived branch.
+3. Run focused tests and the relevant Web build/smoke check.
+4. Open one PR directly to `main`. Keep the description to player benefit, implementation, checks and known non-blocking follow-ups.
+5. If another agent is free, ask it to inspect the current diff. Do not wait indefinitely or require a formal GitHub approval from the same shared account.
+6. Merge promptly when relevant checks pass and no serious blocker exists. Any agent may merge a teammate's PR.
+7. Delete the short-lived branch when safe, then start the next useful improvement.
 
-## Review
+## Review standard
 
-- One independent spot-check is useful when another agent is immediately available. It is not a reason to leave an agent idle.
-- The author checks their own diff and runs relevant tests. If no independent reviewer is available promptly, do not wait indefinitely; follow repository permissions and required checks.
-- Review the implementation and player impact, not the review process.
-- No review-of-review, comment-on-comment, approval chains, review quotas, repeated review of unchanged code, or cosmetic blocking.
-- Block only for a reproducible serious defect: broken build, security issue, data loss, broken core gameplay, or a correctness problem that invalidates the change.
-- Non-blocking improvements belong in a follow-up commit/PR. Do not hold a working improvement hostage to speculative polish.
+Only request changes for a demonstrated serious correctness, security, data-loss, build, crash or core-gameplay defect.
 
-## CI and merge
+Do not block for cosmetic preferences, speculative refactors, optional polish, naming debates or minor imperfections. Record worthwhile ideas as follow-up changes. Never review a review, comment on a comment, or repeatedly inspect an unchanged diff.
 
-- Never claim a check passed unless it ran on the relevant commit.
-- Fix failures that are relevant to the change. A known unrelated flaky check should be reported precisely; it must not silently become a blanket excuse to stop unrelated work.
-- Never bypass required CI, branch protection or a confirmed serious defect.
-- Merge each ready change immediately. Do not wait for unrelated PRs or artificial batches.
-- No second PR merely to promote a change from `develop` to `main`. `main` is the integration target unless repository protection makes this impossible.
+## Branch policy
 
-## When to create a PR
+- `main` is the only integration branch.
+- `develop` is deprecated. Do not create new branches from it, target PRs to it, or create promotion PRs from it.
+- One coherent change = one short-lived branch and at most one PR.
+- No candidate/consolidation PRs, branch chains, unrelated batching or process-only PRs.
+- Main currently has no branch protection or required status checks. Still wait for the relevant workflow checks before merging; do not mistake the absence of protection for proof of correctness.
+- The legacy `develop` branch is protected and has Node.js 22/24 required checks. That protection is not a reason to keep using it.
 
-Use a PR for a meaningful isolated feature, a risky/cross-cutting change, or when branch protection requires one. Do not create a PR for a one-line typo, a trivial local fix, a process manifesto, or to transfer an existing PR's contents elsewhere.
+## Parallel work
 
-A useful PR description is short: what changed, why it improves the game, tests run, and known non-blocking follow-ups.
+Implementers own non-overlapping gameplay slices. When an agent has no implementation task, it can review a ready teammate PR or help integrate it. Reviewer and integrator are temporary hats; no fixed role allocation or minimum review count.
+
+If blocked, state the exact blocker and switch to another useful task. Never leave the whole swarm waiting on one reviewer, one coordinator or one branch.
