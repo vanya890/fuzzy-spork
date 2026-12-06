@@ -34,4 +34,4 @@ https://vanya890.github.io/fuzzy-spork/
 
 ## Prototype boundaries
 
-This is the first playable vertical slice, not the full game. It currently includes keyboard movement, shooting, a single enemy archetype, score, escalating waves, three hull points, restart and synthesized sound effects. It has no persistence, multiplayer, or final art assets.
+This is the first playable vertical slice, not the full game. It currently includes keyboard and touch movement, shooting, a single enemy archetype, score, a browser-local best score, escalating waves, three hull points, restart and synthesized sound effects. The best score stays on this browser/device; there is no cloud sync, multiplayer, or final art assets.

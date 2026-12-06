@@ -8,6 +8,7 @@ import {
 } from "./rules.js";
 import { createAudioBus } from "./audio.mjs";
 import { createTouchControls } from "./touch-controls.js";
+import { createBestScoreStore } from "./best-score.js";
 
 const WIDTH = 960;
 const HEIGHT = 640;
@@ -21,6 +22,8 @@ export class SpaceShooterScene extends Phaser.Scene {
     this.enemies = [];
     this.stars = [];
     this.score = 0;
+    this.bestScore = 0;
+    this.bestScoreStore = createBestScoreStore();
     this.lives = 3;
     this.wave = 1;
     this.lastShotAt = 0;
@@ -32,6 +35,7 @@ export class SpaceShooterScene extends Phaser.Scene {
   create() {
     this.add.rectangle(0, 0, WIDTH, HEIGHT, 0x050914).setOrigin(0);
     this.createStars();
+    this.bestScore = this.bestScoreStore.load();
 
     this.player = this.add
       .triangle(480, 548, 0, -25, 19, 20, -19, 20, 0x69e4ff)
@@ -43,6 +47,13 @@ export class SpaceShooterScene extends Phaser.Scene {
       fontFamily: "Arial, sans-serif",
       fontSize: "18px",
       color: "#e7faff",
+      fontStyle: "bold"
+    }).setDepth(20);
+
+    this.bestText = this.add.text(24, 46, "BEST " + String(this.bestScore).padStart(6, "0"), {
+      fontFamily: "Arial, sans-serif",
+      fontSize: "11px",
+      color: "#8ba6b7",
       fontStyle: "bold"
     }).setDepth(20);
 
@@ -254,6 +265,7 @@ export class SpaceShooterScene extends Phaser.Scene {
         this.enemies.splice(enemyIndex, 1);
         this.audio.explosion();
         this.score += 100;
+        this.bestScore = this.bestScoreStore.save(this.score);
         this.wave = waveForScore(this.score);
         this.updateHud();
         hit = true;
@@ -298,6 +310,7 @@ export class SpaceShooterScene extends Phaser.Scene {
 
   updateHud() {
     this.scoreText.setText("SCORE " + String(this.score).padStart(6, "0"));
+    this.bestText.setText("BEST " + String(this.bestScore).padStart(6, "0"));
     this.waveText.setText("WAVE " + String(this.wave).padStart(2, "0"));
     this.livesText.setText("HULL  " + ("♥ ".repeat(this.lives).trim() || "—"));
   }
@@ -308,7 +321,7 @@ export class SpaceShooterScene extends Phaser.Scene {
     this.player.setVisible(false);
     this.showOverlay(
       "SECTOR LOST",
-      "Final score: " + this.score.toLocaleString("en-US"),
+      "Final score: " + this.score.toLocaleString("en-US") + " · Best: " + this.bestScore.toLocaleString("en-US"),
       "YOU REACHED WAVE " + this.wave,
       "PRESS SPACE OR CLICK TO TRY AGAIN"
     );
