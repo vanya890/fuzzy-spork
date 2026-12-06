@@ -5,7 +5,10 @@ on:
     paths:
       - "src/agent-swarm/scheduling/**"
       - "tests/role-quotas.test.mjs"
+      - "scripts/coordination/local-comms.mjs"
+      - "tests/coordination/**"
       - "docs/coordination/role-quota-calculator.md"
+      - "docs/coordination/local-communication.md"
       - ".github/workflows/role-quota-tests.yml"
   push:
     branches:
@@ -14,7 +17,10 @@ on:
     paths:
       - "src/agent-swarm/scheduling/**"
       - "tests/role-quotas.test.mjs"
+      - "scripts/coordination/local-comms.mjs"
+      - "tests/coordination/**"
       - "docs/coordination/role-quota-calculator.md"
+      - "docs/coordination/local-communication.md"
       - ".github/workflows/role-quota-tests.yml"
 
 permissions:
@@ -35,5 +41,5 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node-version }}
-      - name: Run role quota tests
-        run: node --test tests/role-quotas.test.mjs
+      - name: Run coordination tests
+        run: node --test tests/role-quotas.test.mjs tests/coordination/*.test.mjs

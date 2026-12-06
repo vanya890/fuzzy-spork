@@ -1,0 +1,159 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  listMessages,
+  resolveCommsDirectory,
+  sendMessage,
+} from "../../scripts/coordination/local-comms.mjs";
+
+const SCRIPT = fileURLToPath(new URL("../../scripts/coordination/local-comms.mjs", import.meta.url));
+
+async function temporaryDirectory(t) {
+  const directory = await mkdtemp(join(tmpdir(), "fuzzy-spork-comms-"));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+function git(cwd, ...args) {
+  execFileSync("git", args, { cwd, stdio: "ignore" });
+}
+
+test("resolves one shared communications directory from a linked worktree", async (t) => {
+  const root = await temporaryDirectory(t);
+  const linked = join(root, "linked");
+  await mkdir(root, { recursive: true });
+  git(root, "init", "-b", "main");
+  git(root, "config", "user.name", "Comms Test");
+  git(root, "config", "user.email", "comms@example.invalid");
+  await writeFile(join(root, "README.md"), "test\n");
+  git(root, "add", "README.md");
+  git(root, "commit", "-m", "initial");
+  git(root, "worktree", "add", "-b", "agent/test", linked);
+
+  assert.equal(resolveCommsDirectory({ cwd: linked, env: {} }), join(root, ".agent-comms"));
+});
+
+test("AGENT_COMMS_DIR overrides Git root resolution", () => {
+  const override = resolve("custom", "messages");
+  assert.equal(
+    resolveCommsDirectory({ cwd: process.cwd(), env: { AGENT_COMMS_DIR: override } }),
+    override,
+  );
+});
+
+test("concurrent sends create separate immutable message files", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const now = new Date("2026-12-06T10:42:00.000Z");
+  const base = {
+    thread: "issue-24",
+    to: "all",
+    kind: "question",
+    issue: 24,
+    body: "Can you review the local communication contract?",
+  };
+
+  const sent = await Promise.all([
+    sendMessage({ ...base, from: "agent-one" }, { commsDir, now }),
+    sendMessage({ ...base, from: "agent-two" }, { commsDir, now }),
+  ]);
+  assert.equal(new Set(sent.map((item) => item.filename)).size, 2);
+
+  const messages = await listMessages("issue-24", { commsDir });
+  assert.equal(messages.length, 2);
+  assert.deepEqual(messages.map((item) => item.filename), [...messages.map((item) => item.filename)].sort());
+  assert.match(messages[0].content, /^---\nthread: issue-24\n/);
+  assert.ok(messages.every((item) => item.content.endsWith("\n")));
+});
+
+test("list returns an empty array for a thread that does not exist", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  assert.deepEqual(await listMessages("issue-missing", { commsDir }), []);
+});
+
+test("rejects a thread directory symlink that escapes the communications root", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const outside = await temporaryDirectory(t);
+  const messagesDir = join(commsDir, "messages");
+  await mkdir(messagesDir, { recursive: true });
+  try {
+    await symlink(outside, join(messagesDir, "issue-escape"), process.platform === "win32" ? "junction" : "dir");
+  } catch (error) {
+    if (["EPERM", "EACCES", "ENOSYS"].includes(error.code)) {
+      t.skip(`directory symlinks are unavailable: ${error.code}`);
+      return;
+    }
+    throw error;
+  }
+
+  await assert.rejects(listMessages("issue-escape", { commsDir }), /outside AGENT_COMMS_DIR/);
+  await assert.rejects(sendMessage({
+    thread: "issue-escape",
+    from: "agent-one",
+    to: "all",
+    kind: "question",
+    issue: 24,
+    body: "must not escape",
+  }, { commsDir }), /outside AGENT_COMMS_DIR/);
+});
+
+test("rejects path traversal and invalid message metadata", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const valid = {
+    thread: "issue-24",
+    from: "agent-one",
+    to: "all",
+    kind: "question",
+    issue: 24,
+    body: "A useful message.",
+  };
+
+  await assert.rejects(sendMessage({ ...valid, thread: "../outside" }, { commsDir }), /thread must be/);
+  await assert.rejects(sendMessage({ ...valid, from: "../../agent" }, { commsDir }), /from must be/);
+  await assert.rejects(sendMessage({ ...valid, kind: "heartbeat" }, { commsDir }), /kind must be/);
+  await assert.rejects(sendMessage({ ...valid, issue: 0 }, { commsDir }), /issue must be/);
+  await assert.rejects(sendMessage({ ...valid, body: "   " }, { commsDir }), /body must contain/);
+});
+
+test("CLI send and list --json work with an explicit local directory", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const env = { ...process.env, AGENT_COMMS_DIR: commsDir };
+  const bodyFile = join(commsDir, "body.md");
+  await writeFile(bodyFile, "CLI smoke test message from body file");
+  const sent = spawnSync(process.execPath, [
+    SCRIPT,
+    "send",
+    "--thread", "smoke-test",
+    "--from", "cli-agent",
+    "--to", "all",
+    "--kind", "answer",
+    "--body-file", bodyFile,
+    "--issue", "24",
+  ], { encoding: "utf8", env });
+  assert.equal(sent.status, 0, sent.stderr);
+  assert.match(sent.stdout, /created .*\.md/);
+
+  const listed = spawnSync(process.execPath, [
+    SCRIPT, "list", "--thread", "smoke-test", "--json",
+  ], { encoding: "utf8", env });
+  assert.equal(listed.status, 0, listed.stderr);
+  const messages = JSON.parse(listed.stdout);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].content, /CLI smoke test message from body file/);
+});
+
+test("CLI rejects unknown commands and path traversal", async (t) => {
+  const commsDir = await temporaryDirectory(t);
+  const env = { ...process.env, AGENT_COMMS_DIR: commsDir };
+  const invalid = spawnSync(process.execPath, [
+    SCRIPT, "send", "--thread", "../escape", "--from", "agent", "--to", "all",
+    "--kind", "question", "--body", "nope",
+  ], { encoding: "utf8", env });
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /thread must be/);
+});
