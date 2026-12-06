@@ -1,0 +1,167 @@
+name: Web game
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/web-game.yml"
+      - "index.html"
+      - "src/**"
+      - "tests/game-*.test.mjs"
+      - "scripts/smoke-web-build.mjs"
+      - "vite.config.js"
+      - "package.json"
+      - "package-lock.json"
+      - "docs/game-preview.md"
+      - "docs/decisions/0003-web-first-game-stack.md"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/web-game.yml"
+      - "index.html"
+      - "src/**"
+      - "tests/game-*.test.mjs"
+      - "scripts/smoke-web-build.mjs"
+      - "vite.config.js"
+      - "package.json"
+      - "package-lock.json"
+      - "docs/game-preview.md"
+      - "docs/decisions/0003-web-first-game-stack.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-game-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Node.js ${{ matrix.node-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+  build:
+    name: Build Web preview
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build for GitHub Pages
+        run: npm run build
+        env:
+          VITE_BASE_PATH: /fuzzy-spork/
+
+      - name: Verify built artifact
+        run: npm run smoke
+
+      - name: Configure GitHub Pages
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy GitHub Pages
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy artifact
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  post-deploy-smoke:
+    name: Verify published Pages site
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check published HTML and assets
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "$PAGE_URL" ]; then
+            echo "GitHub Pages deployment did not return a URL." >&2
+            exit 1
+          fi
+
+          origin="$(printf '%s' "$PAGE_URL" | sed -E 's#^(https?://[^/]+).*#\\1#')"
+          resolve_asset_url() {
+            case "$1" in
+              http://*|https://*) printf '%s' "$1" ;;
+              /*) printf '%s%s' "$origin" "$1" ;;
+              *) printf '%s/%s' "${PAGE_URL%/}" "$1" ;;
+            esac
+          }
+
+          for attempt in $(seq 1 12); do
+            if html="$(curl --fail --silent --show-error --location --max-time 5 "$PAGE_URL" 2>/dev/null)"; then
+              js_path="$(printf '%s' "$html" | grep -oE 'src="[^"]+\\.js"' | head -n 1 | cut -d'"' -f2 || true)"
+              css_path="$(printf '%s' "$html" | grep -oE 'href="[^"]+\\.css"' | head -n 1 | cut -d'"' -f2 || true)"
+
+              if [ -n "$js_path" ] && [ -n "$css_path" ] && printf '%s' "$html" | grep -q '<title>STARFALL'; then
+                curl --fail --silent --show-error --location --max-time 10 "$(resolve_asset_url "$js_path")" -o /dev/null
+                curl --fail --silent --show-error --location --max-time 10 "$(resolve_asset_url "$css_path")" -o /dev/null
+                echo "Published game HTML, JavaScript and CSS are reachable."
+                exit 0
+              fi
+            fi
+
+            echo "Pages not ready (attempt $attempt/12); retrying..."
+            sleep 5
+          done
+
+          echo "Published Pages site did not become ready within the bounded retry window." >&2
+          exit 1
