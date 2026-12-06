@@ -64,6 +64,14 @@ branch refs/heads/agent/second/issue-7
         self.assertEqual(conflicts[0]["issue_number"], 7)
         self.assertEqual(len(conflicts[0]["worktrees"]), 2)
 
+    def test_ignores_non_agent_branch_with_issue_suffix(self):
+        output = """worktree C:/docs
+HEAD abc123
+branch refs/heads/docs/issue-7
+"""
+        item = parse_worktrees(output, path_exists=lambda _: True)[0]
+        self.assertIsNone(item.issue_number)
+
     def test_empty_input_is_valid(self):
         self.assertEqual(parse_worktrees(""), [])
 
