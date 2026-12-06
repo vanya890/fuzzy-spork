@@ -24,7 +24,7 @@ Get-Content .\task.md -Raw | node scripts/validate-issue.mjs
 node --test tests/issue-validator/*.test.mjs
 ```
 
-Для GitHub Actions используется тот же валидатор. На событиях `issues.opened`, `issues.edited` и `issues.reopened` скрипт читает `issue.body` из event payload и записывает результат в лог workflow и Step Summary только для задач с префиксом `[task]` в заголовке. На pull request и push запускаются unit-тесты.
+Для GitHub Actions используется тот же валидатор. На событиях `issues.opened`, `issues.edited` и `issues.reopened` скрипт читает `issue.body` из event payload и записывает результат в лог workflow и Step Summary только для задач с префиксом `[task]` в заголовке. На pull request и push запускаются unit-тесты на Node.js 22 и 24; имена check contexts совпадают с обязательными проверками `develop`.
 
 ## Что проверяется
 

@@ -9,7 +9,7 @@ on:
       - "tests/issue-validator/**"
       - "docs/coordination/issue-validation.md"
   push:
-    branches: [main]
+    branches: [main, develop]
     paths:
       - ".github/ISSUE_TEMPLATE/agent-task.md"
       - ".github/workflows/validate-issue.yml"
@@ -25,15 +25,21 @@ permissions:
 
 jobs:
   validate:
+    name: Node.js ${{ matrix.node-version }}
     if: github.event_name != 'issues' || startsWith(github.event.issue.title, '[task]')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: ${{ matrix.node-version }}
       - name: Run unit tests
         if: github.event_name != 'issues'
         run: node --test tests/issue-validator/*.test.mjs
