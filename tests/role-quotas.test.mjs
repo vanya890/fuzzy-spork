@@ -33,6 +33,7 @@ test("even division gives every role the same quota", () => {
 
 test("remainder seats rotate across cycles without floating-point debt", () => {
   let fairnessDebt = {};
+  let fairnessRoleOrder = roles;
   let tieBreakStart = 0;
   const extraSeats = Object.fromEntries(roles.map((role) => [role, 0]));
 
@@ -41,6 +42,7 @@ test("remainder seats rotate across cycles without floating-point debt", () => {
       activeAgentCount: 10,
       roles,
       fairnessDebt,
+      fairnessRoleOrder,
       tieBreakStart,
     });
 
@@ -52,6 +54,7 @@ test("remainder seats rotate across cycles without floating-point debt", () => {
     }
 
     fairnessDebt = result.fairnessDebt;
+    fairnessRoleOrder = result.fairnessRoleOrder;
     tieBreakStart = result.nextTieBreakStart;
   }
 
@@ -60,6 +63,7 @@ test("remainder seats rotate across cycles without floating-point debt", () => {
 
 test("changing remainder preserves fairness over a repeated schedule", () => {
   let fairnessDebt = {};
+  let fairnessRoleOrder = roles;
   let tieBreakStart = 0;
   const extraSeats = Object.fromEntries(roles.map((role) => [role, 0]));
   const agentCounts = [8, 10, 12, 9, 13, 11, 8, 10, 12, 9, 13, 11];
@@ -69,6 +73,7 @@ test("changing remainder preserves fairness over a repeated schedule", () => {
       activeAgentCount,
       roles,
       fairnessDebt,
+      fairnessRoleOrder,
       tieBreakStart,
     });
 
@@ -78,6 +83,7 @@ test("changing remainder preserves fairness over a repeated schedule", () => {
     }
 
     fairnessDebt = result.fairnessDebt;
+    fairnessRoleOrder = result.fairnessRoleOrder;
     tieBreakStart = result.nextTieBreakStart;
   }
 
@@ -98,7 +104,7 @@ test("identical inputs are deterministic and missing debt starts at zero", () =>
   assert.deepEqual(calculateRoleQuotas(input), calculateRoleQuotas(input));
   assert.deepEqual(
     calculateRoleQuotas(input).fairnessDebt,
-    calculateRoleQuotas({ ...input, fairnessDebt: Object.fromEntries(roles.map((role) => [role, 0])) }).fairnessDebt,
+    calculateRoleQuotas({ ...input, fairnessDebt: Object.fromEntries(roles.map((role) => [role, 0])), fairnessRoleOrder: roles }).fairnessDebt,
   );
 });
 
@@ -108,6 +114,11 @@ test("rejects malformed inputs and unknown persisted role keys", () => {
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles: [] }), /roles/);
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles: ["reviewer", "reviewer"] }), /unique/);
   assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, tieBreakStart: 7 }), /tieBreakStart/);
-  assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessDebt: { unknown: 0 } }), /unknown roles/);
-  assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessDebt: { reviewer: 0.5 } }), /safe integer/);
+  assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessDebt: { unknown: 0 }, fairnessRoleOrder: roles }), /unknown roles/);
+  assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessDebt: { reviewer: 0.5 }, fairnessRoleOrder: roles }), /safe integer/);
+  assert.throws(() => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessDebt: { reviewer: 0 } }), /fairnessRoleOrder is required/);
+  assert.throws(
+    () => calculateRoleQuotas({ activeAgentCount: 1, roles, fairnessRoleOrder: [...roles].reverse() }),
+    /fairnessRoleOrder/,
+  );
 });

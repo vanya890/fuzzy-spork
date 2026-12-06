@@ -9,6 +9,7 @@ export function calculateRoleQuotas({
   activeAgentCount,
   roles,
   fairnessDebt = {},
+  fairnessRoleOrder,
   tieBreakStart = 0,
 }) {
   if (!Number.isSafeInteger(activeAgentCount) || activeAgentCount < 0) {
@@ -28,12 +29,27 @@ export function calculateRoleQuotas({
   }
 
   const roleCount = roles.length;
-  if (!Number.isSafeInteger(tieBreakStart) || tieBreakStart < 0 || tieBreakStart >= roleCount) {
-    throw new RangeError("tieBreakStart must be an integer index within roles");
-  }
-
   if (fairnessDebt === null || typeof fairnessDebt !== "object" || Array.isArray(fairnessDebt)) {
     throw new TypeError("fairnessDebt must be an object keyed by role");
+  }
+
+  if (fairnessRoleOrder === undefined) {
+    if (Object.keys(fairnessDebt).length > 0) {
+      throw new TypeError("fairnessRoleOrder is required when reusing persisted fairnessDebt");
+    }
+    fairnessRoleOrder = roles;
+  }
+
+  if (
+    !Array.isArray(fairnessRoleOrder)
+    || fairnessRoleOrder.length !== roleCount
+    || fairnessRoleOrder.some((role, index) => role !== roles[index])
+  ) {
+    throw new TypeError("fairnessRoleOrder must match the current ordered roles list");
+  }
+
+  if (!Number.isSafeInteger(tieBreakStart) || tieBreakStart < 0 || tieBreakStart >= roleCount) {
+    throw new RangeError("tieBreakStart must be an integer index within roles");
   }
 
   const unknownDebtRoles = Object.keys(fairnessDebt).filter((role) => !roles.includes(role));
@@ -90,6 +106,7 @@ export function calculateRoleQuotas({
     remainder,
     quotas,
     fairnessDebt: nextFairnessDebt,
+    fairnessRoleOrder: [...roles],
     nextTieBreakStart: activeAgentCount === 0
       ? tieBreakStart
       : (tieBreakStart + 1) % roleCount,
