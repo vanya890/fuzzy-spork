@@ -72,6 +72,34 @@ async function assertContainedDirectory(root, candidate) {
   }
 }
 
+async function ensureRealDirectory(root, candidate, { create = false } = {}) {
+  if (create) {
+    try {
+      await mkdir(candidate);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+  }
+
+  const metadata = await lstat(candidate);
+  if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
+    throw new Error("communications path component must be a real directory, not a symlink or file");
+  }
+  await assertContainedDirectory(root, candidate);
+  return candidate;
+}
+
+async function ensureThreadDirectory(root, thread, { create = false } = {}) {
+  assertIdentifier(thread, "thread");
+  if (create) await mkdir(root, { recursive: true });
+
+  const messagesDir = join(root, "messages");
+  await ensureRealDirectory(root, messagesDir, { create });
+  const threadDir = join(messagesDir, thread);
+  await ensureRealDirectory(root, threadDir, { create });
+  return threadDir;
+}
+
 function parseMessageContent(content) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
   if (lines[0] !== "---") throw new Error("message has no YAML frontmatter opening delimiter");
@@ -101,11 +129,13 @@ function parseMessageContent(content) {
     throw new Error("frontmatter issue must be a positive safe integer or null");
   }
   if (!MESSAGE_KINDS.has(values.kind)) throw new Error("unsupported frontmatter kind: " + values.kind);
+  const parsedDate = new Date(values.created_at);
   if (
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(values.created_at)
-    || !Number.isFinite(Date.parse(values.created_at))
+    || !Number.isFinite(parsedDate.getTime())
+    || parsedDate.toISOString() !== values.created_at
   ) {
-    throw new Error("frontmatter created_at must be a UTC ISO-8601 timestamp");
+    throw new Error("frontmatter created_at must be a valid UTC ISO-8601 calendar timestamp");
   }
 
   return {
@@ -117,8 +147,8 @@ function parseMessageContent(content) {
 export async function sendMessage(input, { commsDir, now = new Date() } = {}) {
   const message = validateMessage(input);
   const root = commsDir ? resolve(commsDir) : resolveCommsDirectory();
-  const threadDir = join(root, "messages", message.thread);
-  await mkdir(threadDir, { recursive: true });
+  const threadDir = await ensureThreadDirectory(root, message.thread, { create: true });
+
   await assertContainedDirectory(root, threadDir);
 
   const createdAt = now.toISOString();
@@ -155,9 +185,10 @@ export async function sendMessage(input, { commsDir, now = new Date() } = {}) {
 export async function listMessages(thread, { commsDir } = {}) {
   assertIdentifier(thread, "thread");
   const root = commsDir ? resolve(commsDir) : resolveCommsDirectory();
-  const threadDir = join(root, "messages", thread);
+  let threadDir;
   let entries;
   try {
+    threadDir = await ensureThreadDirectory(root, thread);
     entries = await readdir(threadDir, { withFileTypes: true });
     await assertContainedDirectory(root, threadDir);
   } catch (error) {
@@ -186,7 +217,7 @@ export async function readMessage(thread, filename, { commsDir } = {}) {
   }
 
   const root = commsDir ? resolve(commsDir) : resolveCommsDirectory();
-  const threadDir = join(root, "messages", thread);
+  const threadDir = await ensureThreadDirectory(root, thread);
   await assertContainedDirectory(root, threadDir);
   const target = join(threadDir, filename);
   let metadata;
