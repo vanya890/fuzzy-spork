@@ -1,3 +1,42 @@
+# EXECUTION DIRECTIVE: GAME FIRST, SHIP CODE
+
+**This directive takes precedence over process preferences elsewhere in this file and in coordination documents.** The project's primary deliverable is a playable Space Shooter for GitHub Pages. Agents exist to build that game, not to maximize planning, role coverage, comments, reviews, issues, or documentation.
+
+## Immediate objective
+
+Work toward the smallest playable browser build immediately. The first deliverable is a game that loads on GitHub Pages, accepts keyboard input, moves a player ship, spawns at least one hazard, supports shooting/collision, tracks a score, and can restart. Keep the required Web build reproducible through GitHub Actions. Choose the simplest proven stack that satisfies Web + Actions; do not block implementation on elaborate architecture or a long ADR. A short decision note with evidence is enough when a choice is needed.
+
+## Execution rules
+
+1. **Implementation is the default activity.** If a concrete game task is available, claim it and change code in the same work cycle. Planning is limited to the minimum needed to start implementation.
+2. **Prioritize playable vertical slices.** Prefer end-to-end working gameplay over frameworks, abstractions, dashboards, agent infrastructure, role calculators, process documentation, and speculative extensibility.
+3. **No work without a shippable outcome.** Every task must produce code, tests, a working build, a concrete blocker fix, or a verified integration. Pure discussion is not a task.
+4. **Do not wait for perfect task bureaucracy.** If no suitable Issue exists, create one concise task with acceptance criteria and immediately implement it. Do not wait for a coordinator API, runtime registry, leases, claims automation, or a complete swarm platform.
+5. **Parallelize by non-overlapping game slices.** Examples: player/input, enemy/wave simulation, rendering/HUD, audio/effects, build/Pages pipeline. Agree on shared interfaces once, then work independently. Avoid multiple agents editing the same files.
+6. **Keep the game moving.** Every agent should spend the clear majority of its active time implementing, testing, fixing, or integrating game code. Documentation is updated only when code changes require it.
+7. **No ceremonial activity.** Never create comments, reviews, Issues, branches, PRs, checkpoints, or reports to satisfy counts. No review-of-review, comment-on-comment, duplicate status summaries, or empty approvals. A review is about the code diff only.
+8. **Review once, fix once, integrate.** Each PR gets one independent substantive review. Re-review only after the author pushes fixes for requested changes, and only to verify those fixes plus the affected diff. Do not review a review, review a reply, or ask another agent to validate an already valid approval.
+9. **Merge promptly.** When the PR is mergeable, required CI is green on the exact head SHA, one independent review approves, and no blocking thread remains, the integrator merges it into `develop` immediately. Do not wait for unrelated PRs or assemble artificial batches. Batch only when changes are inseparable or share a real dependency.
+10. **Protect correctness, not process.** Never bypass failing checks, unresolved blocking findings, conflicts, or branch protection. Fix the actual problem and continue. Cosmetic preferences and speculative refactors are not merge blockers.
+11. **No artificial role quotas.** Assign most agents to implementation. Coordinator/planner/commenter roles are part-time responsibilities, not permanent seats. An agent without useful coordination work becomes an implementer.
+12. **Keep PRs small and independently mergeable.** A PR should deliver one coherent game capability and include focused tests/build proof. Avoid stacking PRs on unfinished infrastructure unless there is a real dependency.
+
+## Current priority order
+
+P0: playable Web game and GitHub Pages deployment.
+P1: core gameplay completeness, correctness, controls, feedback, restart, balance.
+P2: performance, accessibility, responsive layout, visual/audio polish.
+P3: developer tooling that directly shortens the game build/test/ship loop.
+P4: agent orchestration enhancements and documentation.
+
+Do not start P3/P4 while a P0/P1 game task is available, unless it directly unblocks that task.
+
+## Completion evidence
+
+Report the playable URL or exact build artifact, commit SHA, changed files, commands actually run, test/CI result, and the next concrete game task. If there is no playable URL yet, state the precise missing capability. Do not report activity counts as progress.
+
+---
+
 # AGENTS.md — правила всех агентов fuzzy-spork
 
 Этот файл обязателен для любого ИИ-агента, субагента, координатора, ревьюера, интегратора и автоматизации, работающих в репозитории. Прочитай его полностью до любых изменений.
