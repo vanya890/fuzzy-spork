@@ -25,4 +25,4 @@ Unavailable paths and per-worktree status failures are reported explicitly. They
 
 ## CI
 
-`.github/workflows/project-ci.yml` runs on every pull request and on pushes to `main`/`develop`. It publishes the required `Node.js 22` and `Node.js 24` check contexts. Each job runs Node.js test suites and Python test suites when present, plus a compile check for the worktree auditor, using Python 3.13.
+The existing `.github/workflows/role-quota-tests.yml` workflow is now named **Project CI** and retains the required `Node.js 22` and `Node.js 24` check contexts. Both matrix jobs run the role-quota Node.js tests, the worktree auditor Python unit tests, and the Python compile check.
